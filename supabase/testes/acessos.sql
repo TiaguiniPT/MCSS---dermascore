@@ -13,6 +13,7 @@ begin if ok is not true then raise exception 'FALHOU: %', o_que; end if; end $$;
 
 do $$
 declare m1 uuid := gen_random_uuid(); m2 uuid := gen_random_uuid(); u1 uuid := gen_random_uuid(); u2 uuid := gen_random_uuid();
+  a2 uuid; a3 uuid;
   c1 text; c2 text; cd1 text; cd2 text; d1 uuid; d2 uuid; f jsonb; a uuid; med uuid;
   det jsonb := '{"pct":{"topo":10,"dir":0,"esq":0,"post":0}}'; foto jsonb := '[{"dados":"data:image/jpeg;base64,AAAA"}]';
 begin
@@ -100,6 +101,29 @@ begin
   perform pg_temp.recusa(format('select public.registar_toma(%L,%L)', med, to_char(now(),'YYYY-MM-DD') || ' 08:00'), 'doente regista toma de outro');
   perform pg_temp.entra(u1); f := public.registar_toma(med, to_char(now(),'YYYY-MM-DD') || ' 08:00');
   perform pg_temp.certo(jsonb_array_length(f->'meds'->0->'tomas') = 1, 'toma registada');
+
+  -- O doente escolhe o que o médico vê; esconder nunca apaga
+  perform pg_temp.entra(m1);
+  perform pg_temp.recusa('select public.partilhar_tomas(false)', 'médico muda as escolhas do doente');
+  perform pg_temp.certo(jsonb_array_length(public.ficha(d1)->'meds'->0->'tomas') = 1, 'médico vê as tomas partilhadas');
+  perform pg_temp.entra(u1); perform public.autorizar_fotos(false); f := public.partilhar_tomas(false);
+  perform pg_temp.certo(jsonb_array_length(f->'meds'->0->'tomas') = 1 and jsonb_array_length(f->'ass'->0->'fotos') = 1, 'o doente continua a ver o que é seu');
+  perform pg_temp.certo(public.fotografias(a) <> '{}', 'o doente continua a abrir as suas fotografias');
+  a2 := (public.guardar_avaliacao(null, null, 4, '{}', det, '', null)->'ass'->1->>'id')::uuid;
+  perform pg_temp.entra(m1); f := public.ficha(d1);
+  perform pg_temp.certo(f->'meds'->0->'tomas' = '[]' and f->'ass'->0->'fotos' = '[]' and f->'cons'->>'tomas' = 'false', 'médico não vê o que o doente escondeu');
+  perform pg_temp.certo(public.fotografias(a) = '{}', 'médico não abre fotografias escondidas');
+  f := (select x from jsonb_array_elements(public.lista_doentes()) x where x->>'id' = d1::text);
+  perform pg_temp.certo(f->'cons'->>'tomas' = 'false' and f->'cons'->'fotos' = 'null' and f->'meds'->0->'tomas' = '[]', 'a lista respeita as escolhas');
+  perform pg_temp.recusa(format('select public.guardar_avaliacao(%L,current_date,4,''{}'',%L,'''',%L)', d1, det, foto), 'médico junta fotografias sem autorização');
+  perform pg_temp.entra(u1); perform public.autorizar_fotos(true); perform public.guardar_avaliacao(null, null, 4, '{}', det, 'com foto', foto);
+  a3 := (select (x->>'id')::uuid from jsonb_array_elements(public.ficha()->'ass') x where x->>'note' = 'com foto'); perform public.autorizar_fotos(false);
+  perform pg_temp.entra(m1); perform public.validar_avaliacao(a3, current_date, 4, '{}', det, '', '[]');
+  perform pg_temp.entra(u1); perform public.autorizar_fotos(true); perform public.partilhar_tomas(true);
+  perform pg_temp.certo(public.fotografias(a3) <> '{}', 'validar sem ver as fotografias não as apaga');
+  perform pg_temp.entra(m1); f := public.ficha(d1);
+  perform pg_temp.certo(jsonb_array_length(f->'meds'->0->'tomas') = 1 and public.fotografias(a) <> '{}', 'ao voltar a partilhar, o médico volta a ver');
+  perform pg_temp.entra(u1);
   perform pg_temp.certo(jsonb_array_length(public.apagar_fotografias()->'ass'->0->'fotos') = 0, 'doente apaga as suas fotografias');
   perform pg_temp.entra(m1); perform public.desligar_conta(d1);
   perform pg_temp.entra(u1); perform pg_temp.recusa('select public.ficha()', 'conta desligada continua a ver');

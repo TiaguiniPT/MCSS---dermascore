@@ -2,7 +2,7 @@
 
 ## Montar o servidor
 1. Criar um projeto em [supabase.com](https://supabase.com), numa região da UE (por exemplo, Frankfurt).
-2. No **SQL Editor**, correr `migrations/0001_contas_e_dados.sql` e depois `testes/acessos.sql`. Os testes acabam sem erro e não deixam dados.
+2. No **SQL Editor**, correr por ordem os ficheiros de `migrations/` e depois `testes/acessos.sql`. Os testes acabam sem erro e não deixam dados.
 3. Em **Authentication**:
    - pôr o endereço da app em *Site URL* e em *Redirect URLs* (hoje, `https://mcss-dermascore.vercel.app/`);
    - pôr a palavra-passe mínima em 10 caracteres;
@@ -15,6 +15,7 @@ O médico cria a conta com esse código, cria as fichas e, em cada uma, **Dar ac
 ## Regras de acesso
 - O browser não acede às tabelas, só às funções do schema `public`. Cada função confirma quem pede.
 - O médico só vê os doentes da sua equipa (`dermascore.equipa`); o doente só vê a sua ficha.
+- O médico só recebe as fotografias e as tomas que o doente partilha (`dermascore.ve`).
 - Só o doente dá ou retira autorizações, e as autoavaliações ficam sempre por validar.
 - Ao validar, o médico pode corrigir; o que o doente enviou fica em `avaliacoes.original`.
 - Consultas e alterações ficam no registo, que o doente vê e ninguém altera pela app. As consultas do mesmo médico contam uma vez por hora. As tomas não entram no registo, mas guardam a hora a que foram marcadas.
