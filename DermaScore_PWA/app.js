@@ -431,10 +431,24 @@ function editorHTML(){
  return h;
 }
 
+/* ===================== RÉGUA DE GRAVIDADE ===================== */
+/* Mostra todas as categorias da escala e assinala a do doente */
+function ruler(sc,a){
+ const S=SCALES[sc],b=aBand(sc,a);
+ return `<div class="rul n${S.bands.length}" role="img" aria-label="${a.total===null?"Sem pontuação":`${b.label}, numa escala de ${S.bands.map(x=>x[1]).join(", ")}`}">${S.bands.map(([,lab,cls],i)=>`<div class="s-${cls}${i===b.i?" on":""}"><i></i><b>${lab}</b><small>${S.txt[i]}</small></div>`).join("")}</div>`;
+}
+/* Frase curta com a diferença para a avaliação anterior com pontuação */
+function deltaTxt(pid){
+ const l=sorted(pid),sl=scored(pid),a=sl[sl.length-1],q=sl[sl.length-2];
+ if(!q||l[l.length-1]!==a)return"";
+ const d=r1(a.total-q.total),est=partial(a)||partial(q)?" (estimativa)":"";
+ return d===0?`Igual a ${fmt(q.date)}${est}`:`${d>0?"Subiu":"Desceu"} ${nf(Math.abs(d))} desde ${fmt(q.date)}${est}`;
+}
+
 /* ===================== GRÁFICO ===================== */
 function chart(pid){
  const p=P(pid),S=SCALES[p.sc],l=sorted(pid);if(!l.length)return"";
- const W=innerWidth<=700?360:640,H=220,L=innerWidth<=700?28:40,R=12,T=20,B=30,mx=Math.max(S.ymin,Math.ceil(Math.max(...scored(pid).map(a=>a.total))*1.15));
+ const W=innerWidth<=700?360:760,H=innerWidth<=700?220:250,L=innerWidth<=700?28:40,R=12,T=20,B=30,mx=Math.max(S.ymin,Math.ceil(Math.max(...scored(pid).map(a=>a.total))*1.15));
  const x=i=>l.length===1?(L+W-R)/2:L+i*(W-L-R)/(l.length-1),y=v=>T+(H-T-B)*(1-v/mx);
  const colors={ok:"#1f6fc4",mild:"#2f8f4e",mod:"#d17a00",sev:"#d2342a",vsev:"#8c1616"},ink={ok:"#14569f",mild:"#1c6637",mod:"#855000",sev:"#b3261e",vsev:"#8c1616"};
  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">`;let lo=0;
@@ -498,9 +512,12 @@ function viewMedico(){
  }else{
   const al=alerts(UI.pid),S=SCALES[p.sc];
   const nPend=DB.ass[p.id].filter(a=>a.status==="pendente").length,nMiss=missed7(p.id).length;
-  main=`<div class="card"><div class="phead"><div class="row" style="gap:16px"><div class="av">${esc(ini(p.nome))}</div><div><h1>${esc(p.nome)}</h1><div class="muted">${p.idade} anos · ${p.dx} · escala <b>${S.nome}</b></div><div class="pid" style="font-size:13px;margin-top:2px">Nº processo ${p.proc} · Nº utente ${fmtUt(p.utente)}</div>${consChips(p)}${SRV?SRV.conta(p):""}</div></div>
-  <div class="row"><button class="btn pri" data-act="new">+ Nova avaliação</button><button class="btn" data-act="fhirAll">Exportar FHIR</button></div></div>
-  ${al.map(a=>alertHTML(a,true)).join("")}</div>
+  const la=sorted(p.id).pop(),lb=la&&aBand(p.sc,la);
+  main=`<div class="phero ${lb?"h-"+lb.cls:""}"><div class="phead"><div class="who"><h1>${esc(p.nome)}</h1><div class="muted">${p.idade} anos · ${p.dx} · escala <b>${S.nome}</b></div><div class="pid" style="font-size:13px;margin-top:2px">Nº processo ${p.proc} · Nº utente ${fmtUt(p.utente)}</div>${consChips(p)}${SRV?SRV.conta(p):""}
+  <div class="row acts"><button class="btn pri" data-act="new">+ Nova avaliação</button><button class="btn" data-act="fhirAll">Exportar FHIR</button></div></div>
+  ${la?`<div class="now"><div class="big">${scTxt(la)}</div><div><b class="cat">${lb.label}</b>${daysTag(la)}<div class="small">${S.nome} em ${fmt(la.date)}${la.status==="pendente"?" · por validar":""}</div><div class="small">${deltaTxt(p.id)}</div></div></div>`:""}</div>
+  ${la?ruler(p.sc,la):""}</div>
+  ${al.length?`<div class="als">${al.map(a=>alertHTML(a,true)).join("")}</div>`:""}
   <div class="segc">${[["aval","Avaliações",nPend],["med","Medicação",nMiss],["sug","Sugestões",0],["priv","Privacidade",DB.cons[p.id]?0:1]].map(([k,l,n])=>`<button class="${UI.tab===k?"act":""}" data-tab="${k}">${l}${bdg(n)}</button>`).join("")}</div>
   ${UI.tab==="aval"?tabAval(p):UI.tab==="med"?tabMed(p):UI.tab==="sug"?tabSug(p):tabPriv(p)}`;
  }
@@ -766,17 +783,19 @@ function viewDoente(){
  const dosesT=dosesRange(p.id,T,T),late=dosesT.filter(x=>x.st==="agora"||x.st==="esquecida");
  const nSug=(DB.sug[p.id]||[]).length;
  let h=SRV?"":`<div class="row" style="justify-content:flex-end;margin-bottom:8px"><label class="small muted">Demonstração: entrar como <select id="asSel" style="width:auto;margin-left:6px">${DB.patients.map(q=>`<option value="${q.id}" ${q.id===p.id?"selected":""}>${esc(q.nome)} (${q.dx})</option>`).join("")}</select></label></div>`;
- h+=`<div class="hero"><h1>Olá, ${esc(p.nome.split(" ")[0])}.</h1><div class="pid">Nº utente ${fmtUt(p.utente)}</div><p>Aqui pode acompanhar a sua medicação, avaliar a sua pele e falar com o seu médico.</p>
- <div class="kv"><div><div class="small muted">A sua doença</div><b>${p.dx}</b></div><div><div class="small muted">Tomas de hoje</div><b>${dosesT.filter(x=>x.st==="tomada").length} de ${dosesT.length}</b></div><div><div class="small muted">Estado na última avaliação</div>${l.length?`<span class="pill c-${aBand(p.sc,l[l.length-1]).cls}">${aBand(p.sc,l[l.length-1]).label}</span>${daysTag(l[l.length-1])}`:"—"}</div></div></div>`;
+ const la=l[l.length-1],feitas=dosesT.filter(x=>x.st==="tomada").length;
+ h+=`<div class="hero"><div class="ola"><h1>Olá, ${esc(p.nome.split(" ")[0])}.</h1><div class="pid">Nº utente ${fmtUt(p.utente)}</div><p>Aqui pode acompanhar a sua medicação, avaliar a sua pele e falar com o seu médico.</p></div>
+ <div class="kv"><div><div class="small muted">Tomas de hoje</div>${dosesT.length?`<div class="big">${feitas}<small> de ${dosesT.length}</small></div><div class="dots" aria-hidden="true">${dosesT.map(x=>`<i class="${x.st}"></i>`).join("")}</div>`:`<b>Hoje não tem tomas marcadas</b>`}</div>
+ <div><div class="small muted">${p.dx}${la?` · última avaliação em ${fmt(la.date)}`:""}</div>${la?`<b class="cat t-${aBand(p.sc,la).cls}">${aBand(p.sc,la).label}</b>${daysTag(la)}${ruler(p.sc,la)}`:`<b>Ainda sem avaliações</b>`}</div></div></div>`;
  if(!DB.cons[p.id])return h+ptGate(p);
  h+=`<div class="segc">${[["hoje","Hoje",late.length],["aval","Avaliar a pele",0],["sug","Recomendações",0],["priv","Privacidade",0]].map(([k,lb,n])=>`<button class="${UI.ptab===k?"act":""}" data-ptab="${k}">${lb}${bdg(n)}</button>`).join("")}</div>`;
  if(UI.ptab==="hoje"){
   if(draftOf(p))h+=`<div class="alert warn" style="margin:0 0 10px;align-items:center"><span class="ai">!</span><div style="flex:1">Tem uma avaliação da pele por enviar.</div><button class="btn sm" data-ptab="aval">Continuar</button></div>`;
   late.forEach(x=>h+=`<div class="alert ${x.st==="agora"?"warn":"bad"}" style="margin:0 0 10px;align-items:center"><span class="ai">!</span><div style="flex:1">${x.st==="agora"?`Está na hora de tomar <b>${esc(x.m.nome)} ${esc(x.m.dose)}</b> (${x.time}).`:`Esqueceu-se de tomar <b>${esc(x.m.nome)} ${esc(x.m.dose)}</b> das ${x.time}? Não tome duas doses juntas para compensar; em caso de dúvida, pergunte ao seu médico ou farmacêutico.`}</div><button class="btn sm pri" data-take="${x.m.id}|${x.date} ${x.time}">Já tomei</button></div>`);
   const mi=missed7(p.id).filter(x=>x.date<T).length;
-  h+=`<div class="card"><h3>Hoje · ${fmt(T)}</h3>${dosesT.length?dosesT.map(x=>{const[lb,c]=DOSE_ST[x.st];return `<div class="dose"><div class="tm">${x.time}</div><div><b>${esc(x.m.nome)}</b> <span class="muted">${esc(x.m.dose)}</span><div class="small muted">${esc(x.m.via)}</div></div><span class="pill ${c}">${lb}</span>${x.st==="tomada"?`<span style="width:76px"></span>`:x.st==="futura"?`<span style="width:76px"></span>`:`<button class="btn sm pri" data-take="${x.m.id}|${x.date} ${x.time}">Tomei</button>`}</div>`}).join(""):`<p class="muted" style="margin:0">Hoje não tem tomas marcadas.</p>`}
+  h+=`<div class="two"><div class="card"><h3>Hoje · ${fmt(T)}</h3>${dosesT.length?dosesT.map(x=>{const[lb,c]=DOSE_ST[x.st];return `<div class="dose d-${x.st}"><div class="tm">${x.time}</div><div><b>${esc(x.m.nome)}</b> <span class="muted">${esc(x.m.dose)}</span><div class="small muted">${esc(x.m.via)}</div></div><span class="pill ${c}">${lb}</span>${x.st==="tomada"?`<span style="width:76px"></span>`:x.st==="futura"?`<span style="width:76px"></span>`:`<button class="btn sm pri" data-take="${x.m.id}|${x.date} ${x.time}">Tomei</button>`}</div>`}).join(""):`<p class="muted" style="margin:0">Hoje não tem tomas marcadas.</p>`}
   ${mi?`<div class="small muted" style="margin-top:12px">Nos 6 dias anteriores esqueceu-se de ${mi} toma${mi>1?"s":""}. O seu médico consegue ver este registo.</div>`:""}</div>
-  <div class="card"><h3>Os seus medicamentos</h3>${(DB.meds[p.id]||[]).filter(m=>m.ativo!==false).map(m=>medRow(m,false)).join("")||`<p class="muted">Sem medicação registada.</p>`}</div>`;
+  <div class="card"><h3>Os seus medicamentos</h3>${(DB.meds[p.id]||[]).filter(m=>m.ativo!==false).map(m=>medRow(m,false)).join("")||`<p class="muted">Sem medicação registada.</p>`}</div></div>`;
  }
  if(UI.ptab==="aval"){
   if(UI.sent){dropDraft(p.id);h+=`<div class="card done"><div class="ck"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>Enviado ao seu médico</h2><p class="muted" style="max-width:560px;margin:0 auto 18px">Obrigado! A sua avaliação foi enviada ao seu médico, que a vai rever. Se piorar muito ou tiver febre, dor intensa ou dificuldade em comer ou beber, contacte o seu médico ou ligue para o SNS 24 (808 24 24 24).</p><button class="btn pri" data-act="again">Fazer nova avaliação</button></div>`;}
