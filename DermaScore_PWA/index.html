@@ -441,6 +441,35 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const fmtUt=u=>u.replace(/(\d{3})(\d{3})(\d{3})/,"$1 $2 $3");
 const norm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/\s+/g,"");
 
+/* ===================== RASCUNHO DA AUTOAVALIAÇÃO =====================
+   O que o doente preenche fica guardado neste aparelho até enviar, para registar um dia de cada vez.
+   As fotografias ficam só em memória, para não encher o armazenamento do browser. */
+const DKEY="dermascore-rascunho",DFOTOS={};let draftErr=false;
+/* Com contas e sem "Manter a sessão", o rascunho dura só até fechar a app */
+const draftKeep=()=>!window.DermaServidor||localStorage.getItem("ds-manter")==="1";
+const draftStore=()=>draftKeep()?localStorage:sessionStorage;
+const draftWhere=()=>draftKeep()?"neste aparelho":"só até fechar a app ou sair da conta";
+function draftsRead(){try{return JSON.parse(draftStore().getItem(DKEY))||{};}catch(e){return{};}}
+function draftsWrite(o){try{Object.keys(o).length?draftStore().setItem(DKEY,JSON.stringify(o)):draftStore().removeItem(DKEY);draftErr=false;}catch(e){if(!draftErr)toast("Não foi possível guardar o rascunho neste aparelho. Envie antes de sair.");draftErr=true;}}
+const draftOf=p=>{const d=draftsRead()[p.id];return d&&d.sc===p.sc?d:null;};
+function dropDraft(pid){delete DFOTOS[pid];const o=draftsRead();if(o[pid]){delete o[pid];draftsWrite(o);}}
+function limparRascunhos(){Object.keys(DFOTOS).forEach(k=>delete DFOTOS[k]);[localStorage,sessionStorage].forEach(x=>x.removeItem(DKEY));}
+function saveDraft(){
+ const e=UI.ed;if(!e||!e.lay)return;
+ const o=draftsRead();DFOTOS[e.pid]=e.photos;
+ if(JSON.stringify(e.detail)===JSON.stringify(emptyDetail(e.sc))&&!e.note&&!e.photos.length)delete o[e.pid];
+ else o[e.pid]={sc:e.sc,detail:e.detail,note:e.note,ini:e.ini,nph:e.photos.length};
+ draftsWrite(o);const b=document.getElementById("draftInfo");if(b)b.innerHTML=draftInfo(P(e.pid));
+}
+function openLay(p){
+ const d=draftOf(p),photos=has(p.id,"fotos")?DFOTOS[p.id]||[]:[];
+ return{pid:p.id,sc:p.sc,detail:d?d.detail:emptyDetail(p.sc),lay:true,photos,note:d?d.note:"",date:today(),ini:d&&d.ini||today(),
+  phErr:d&&d.nph>photos.length&&has(p.id,"fotos")?"As fotografias não ficam no rascunho quando fecha a app. Junte-as outra vez antes de enviar.":""};
+}
+function draftInfo(p){return draftOf(p)?`<div class="alert good" style="margin:0 0 12px;align-items:center"><span class="ai">✓</span><div style="flex:1">Rascunho guardado ${draftWhere()}. O seu médico só o vê depois de o enviar.</div><button class="btn sm" data-act="draftDel">Começar de novo</button></div>`:"";}
+const dayDate=(e,i)=>addDays(e.ini,i);
+const futureDay=(e,i)=>!!e.lay&&dayDate(e,i)>today();
+
 /* ===================== PRIVACIDADE E RGPD ===================== */
 const WHO_DOC="Dr.ª Inês Carvalho · Dermatologia",WHO_PT="O próprio doente";
 const EPD="epd@hospital-exemplo.pt";
@@ -657,8 +686,8 @@ function editorHTML(){
  if(sc==="UAS7"){
   const W=lay?["Nenhuma","Poucas (< 20)","Várias (20–50)","Muitas (> 50 ou placas grandes)"]:["0","< 20","20–50","> 50"];
   const I=lay?["Nenhuma","Ligeira","Incomoda","Intensa (impede o dia a dia ou o sono)"]:["Ausente","Ligeiro","Moderado","Intenso"];
-  h+=`<div class="card" style="overflow:auto"><table><caption class="small muted" style="text-align:left;caption-side:bottom;padding-top:6px">${lay?"Preencha os dias que conseguir. Se falhou um dia, deixe-o em branco; se não teve nada, escolha “Nenhuma”. Para limpar uma resposta, toque nela outra vez.":"UAS7 = soma dos 7 dias. Deixe em branco os dias sem registo: não contam como 0."}</caption><tr><th>Dia</th><th>${lay?"Borbulhas / pápulas nas 24 h":"Pápulas (24 h)"}</th><th>${lay?"Comichão":"Prurido"}</th></tr>
-  ${d.days.map((x,i)=>`<tr><td><b>${i+1}</b></td><td>${seg(`days.${i}.0`,x[0],4,W.map((t,j)=>`${j} · ${t}`))}</td><td>${seg(`days.${i}.1`,x[1],4,I.map((t,j)=>`${j} · ${t}`))}</td></tr>`).join("")}</table></div>`;
+  h+=`<div class="card" style="overflow:auto">${lay?`<label class="row small" style="margin-bottom:8px"><b>O dia 1 foi em</b> <input type="date" id="edIni" value="${e.ini}" max="${today()}"><span class="muted">Se já tem dias anteriores para registar, mude esta data.</span></label>`:""}<table><caption class="small muted" style="text-align:left;caption-side:bottom;padding-top:6px">${lay?"Registe um dia de cada vez: as respostas ficam guardadas "+(draftKeep()?"neste aparelho até enviar":draftWhere())+". Se falhou um dia, deixe-o em branco; se não teve nada, escolha “Nenhuma”. Para limpar uma resposta, toque nela outra vez.":"UAS7 = soma dos 7 dias. Deixe em branco os dias sem registo: não contam como 0."}</caption><tr><th>Dia</th><th>${lay?"Borbulhas / pápulas nas 24 h":"Pápulas (24 h)"}</th><th>${lay?"Comichão":"Prurido"}</th></tr>
+  ${d.days.map((x,i)=>futureDay(e,i)?`<tr><td><b>${i+1}</b><div class="small muted">${fmt(dayDate(e,i)).slice(0,5)}</div></td><td colspan="2" class="small muted">Pode registar este dia a partir de ${fmt(dayDate(e,i)).slice(0,5)}.</td></tr>`:`<tr><td><b>${i+1}</b>${lay?`<div class="small muted">${fmt(dayDate(e,i)).slice(0,5)}</div>`:""}</td><td>${seg(`days.${i}.0`,x[0],4,W.map((t,j)=>`${j} · ${t}`))}</td><td>${seg(`days.${i}.1`,x[1],4,I.map((t,j)=>`${j} · ${t}`))}</td></tr>`).join("")}</table></div>`;
  }
  const r=compute(sc,d),b=aBand(sc,r);
  if(partial(r))return h+`<div class="score"><div><div class="small muted">${S.nome} (0–${S.max})${r.total===null?"":" · estimativa"}</div><div class="big">${scTxt(r)}</div></div><span class="pill c-${b.cls}">${b.label}</span>${daysTag(r)}
@@ -1006,6 +1035,7 @@ function viewDoente(){
  if(!DB.cons[p.id])return h+ptGate(p);
  h+=`<div class="segc">${[["hoje","Hoje",late.length],["aval","Avaliar a pele",0],["sug","Recomendações",0],["priv","Privacidade",0]].map(([k,lb,n])=>`<button class="${UI.ptab===k?"act":""}" data-ptab="${k}">${lb}${bdg(n)}</button>`).join("")}</div>`;
  if(UI.ptab==="hoje"){
+  if(draftOf(p))h+=`<div class="alert warn" style="margin:0 0 10px;align-items:center"><span class="ai">!</span><div style="flex:1">Tem uma avaliação da pele por enviar.</div><button class="btn sm" data-ptab="aval">Continuar</button></div>`;
   late.forEach(x=>h+=`<div class="alert ${x.st==="agora"?"warn":"bad"}" style="margin:0 0 10px;align-items:center"><span class="ai">!</span><div style="flex:1">${x.st==="agora"?`Está na hora de tomar <b>${esc(x.m.nome)} ${esc(x.m.dose)}</b> (${x.time}).`:`Esqueceu-se de tomar <b>${esc(x.m.nome)} ${esc(x.m.dose)}</b> das ${x.time}? Não tome duas doses juntas para compensar; em caso de dúvida, pergunte ao seu médico ou farmacêutico.`}</div><button class="btn sm pri" data-take="${x.m.id}|${x.date} ${x.time}">Já tomei</button></div>`);
   const mi=missed7(p.id).filter(x=>x.date<T).length;
   h+=`<div class="card"><h3>Hoje · ${fmt(T)}</h3>${dosesT.length?dosesT.map(x=>{const[lb,c]=DOSE_ST[x.st];return `<div class="dose"><div class="tm">${x.time}</div><div><b>${esc(x.m.nome)}</b> <span class="muted">${esc(x.m.dose)}</span><div class="small muted">${esc(x.m.via)}</div></div><span class="pill ${c}">${lb}</span>${x.st==="tomada"?`<span style="width:76px"></span>`:x.st==="futura"?`<span style="width:76px"></span>`:`<button class="btn sm pri" data-take="${x.m.id}|${x.date} ${x.time}">Tomei</button>`}</div>`}).join(""):`<p class="muted" style="margin:0">Hoje não tem tomas marcadas.</p>`}
@@ -1013,10 +1043,10 @@ function viewDoente(){
   <div class="card"><h3>Os seus medicamentos</h3>${(DB.meds[p.id]||[]).filter(m=>m.ativo!==false).map(m=>medRow(m,false)).join("")||`<p class="muted">Sem medicação registada.</p>`}</div>`;
  }
  if(UI.ptab==="aval"){
-  if(UI.sent){h+=`<div class="card done"><div class="ck"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>Enviado ao seu médico</h2><p class="muted" style="max-width:560px;margin:0 auto 18px">Obrigado! A sua avaliação foi enviada ao seu médico, que a vai rever. Se piorar muito ou tiver febre, dor intensa ou dificuldade em comer ou beber, contacte o seu médico ou ligue para o SNS 24 (808 24 24 24).</p><button class="btn pri" data-act="again">Fazer nova avaliação</button></div>`;}
+  if(UI.sent){dropDraft(p.id);h+=`<div class="card done"><div class="ck"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>Enviado ao seu médico</h2><p class="muted" style="max-width:560px;margin:0 auto 18px">Obrigado! A sua avaliação foi enviada ao seu médico, que a vai rever. Se piorar muito ou tiver febre, dor intensa ou dificuldade em comer ou beber, contacte o seu médico ou ligue para o SNS 24 (808 24 24 24).</p><button class="btn pri" data-act="again">Fazer nova avaliação</button></div>`;}
   else{
-   if(!UI.ed||UI.ed.pid!==p.id||!UI.ed.lay)UI.ed={pid:p.id,sc:p.sc,detail:emptyDetail(p.sc),lay:true,photos:[],note:"",date:today()};
-   h+=`<div id="editor">${editorHTML()}</div>${photoBox()}<div class="row"><button class="btn pri" data-act="send">Enviar ao meu médico</button><span class="small muted">A pontuação é uma ajuda; não substitui a consulta.</span></div>`;
+   if(!UI.ed||UI.ed.pid!==p.id||!UI.ed.lay)UI.ed=openLay(p);
+   h+=`<div id="draftInfo">${draftInfo(p)}</div><div id="editor">${editorHTML()}</div>${photoBox()}<div class="row"><button class="btn pri" data-act="send">Enviar ao meu médico</button><span class="small muted">A pontuação é uma ajuda; não substitui a consulta.</span></div>`;
   }
   if(l.length)h+=`<div class="card" style="margin-top:18px;max-width:760px"><h3>O seu historial</h3>${chart(p.id)}${weekStrip(l[l.length-1])?`<div class="small muted" style="margin-top:8px">Última semana enviada, dia a dia${partial(l[l.length-1])?` (${l[l.length-1].days} de 7 dias preenchidos)`:""}</div>${weekStrip(l[l.length-1])}`:""}</div>`;
   h+=gallery(p.id,true);
@@ -1090,10 +1120,10 @@ function render(){
 function noDays(){const e=UI.ed;if(compute(e.sc,e.detail).days!==0||e.photos.length||e.note)return false;toast("Preencha pelo menos um dia. Se num dia não teve nada, escolha “Nenhuma” nas duas perguntas.");return true;}
 /* Doente: envia a autoavaliação ao médico */
 function sendSelf(){const e2=UI.ed,r=compute(e2.sc,e2.detail);logEv(e2.pid,WHO_PT,`Enviou uma autoavaliação${e2.photos.length?` com ${e2.photos.length} fotografia${e2.photos.length>1?"s":""}`:""}`);DB.ass[e2.pid].push({id:Math.random().toString(36).slice(2),date:today(),total:r.total,sub:r.sub,days:r.days,origin:"Doente",status:"pendente",detail:e2.detail,photos:e2.photos,note:e2.note});save();UI.sent=true;UI.ed=null;render();window.scrollTo(0,0);}
-function rerenderEditor(){const el=document.getElementById("editor");if(el)el.innerHTML=editorHTML();}
+function rerenderEditor(){const el=document.getElementById("editor");if(el)el.innerHTML=editorHTML();saveDraft();}
 function readPhotos(files){
  keepNote();UI.ed.phErr="";const fs=[...files];let left=fs.length;if(!left)return;
- const done=()=>{if(--left===0){if(UI.ai&&UI.ai.status!=="busy"&&!UI.ed.lay)UI.ai=null;renderKeep();}},err=m=>{UI.ed.phErr=m;};
+ const done=()=>{if(--left===0){saveDraft();if(UI.ai&&UI.ai.status!=="busy"&&!UI.ed.lay)UI.ai=null;renderKeep();}},err=m=>{UI.ed.phErr=m;};
  fs.forEach(f=>{
   if(UI.ed.photos.length>=MAXPH){err(`Máximo de ${MAXPH} fotografias por avaliação.`);return done();}
   if(f.type&&!f.type.startsWith("image/")){err(`“${f.name}” não é uma imagem.`);return done();}
@@ -1129,6 +1159,7 @@ document.getElementById("modal").onclick=e=>{
   const l=DB.meds[UI.pid]=DB.meds[UI.pid]||[];
   if(t.dataset.id){Object.assign(l.find(x=>x.id===t.dataset.id),m);}else{const nm={id:uid(),ativo:true,...m};l.push(nm);DB.tomas[nm.id]=[];}
   save();closeModal();render();}
+ if(t.dataset.act==="draftDelOk"){dropDraft(UI.patientAs);UI.ed=null;closeModal();render();return;}
  if(t.dataset.act==="sendZero"){closeModal();sendSelf();return;}
  if(t.dataset.act==="delPhOk"){const p=P(UI.patientAs);let n=0;DB.ass[p.id].forEach(a=>{n+=a.photos.length;a.photos=[];});logEv(p.id,WHO_PT,`Apagou as suas fotografias (${n})`);save();closeModal();render();toast("Fotografias apagadas.");return;}
  if(t.dataset.act==="ptSave"){
@@ -1147,7 +1178,7 @@ document.getElementById("app").addEventListener("click",e=>{
  const t=e.target.closest("[data-pid],[data-path],[data-shape],[data-salt],[data-cnt],[data-act],[data-fhir],[data-review],[data-ph],[data-tab],[data-ptab],[data-take],[data-medit],[data-moff],[data-sdel],[data-cons],[data-lb],[data-phdel],[data-phed],[data-ai]");if(!t)return;
  if(t.dataset.ai){aiAction(t.dataset.ai);return;}
  if(t.dataset.lb){const[pid,i,c]=t.dataset.lb.split(":");openLB(photoList(pid),+i,c===undefined?null:+c);return;}
- if(t.dataset.phdel!==undefined){keepNote();UI.ed.photos.splice(+t.dataset.phdel,1);UI.ed.phErr="";if(UI.ai&&UI.ai.status!=="busy")UI.ai=null;renderKeep();return;}
+ if(t.dataset.phdel!==undefined){keepNote();UI.ed.photos.splice(+t.dataset.phdel,1);saveDraft();UI.ed.phErr="";if(UI.ai&&UI.ai.status!=="busy")UI.ai=null;renderKeep();return;}
  if(t.dataset.phed!==undefined){keepNote();openLB(UI.ed.photos.map(src=>({src})),+t.dataset.phed);return;}
  if(t.dataset.tab){UI.tab=t.dataset.tab;render();return;}
  if(t.dataset.ptab){UI.ptab=t.dataset.ptab;if(t.dataset.ptab!=="aval")UI.sent=false;render();return;}
@@ -1176,12 +1207,14 @@ document.getElementById("app").addEventListener("click",e=>{
   else DB.ass[e2.pid].push({id:Math.random().toString(36).slice(2),date:e2.date,total:r.total,sub:r.sub,days:r.days,origin:"Médico",status:"validada",detail:e2.detail,photos:e2.photos,note:e2.note,ai:aiRec});
   UI.ai=null;
   save();UI.view="list";UI.ed=null;render();window.scrollTo(0,0);}
- if(act==="send"){keepNote();if(noDays())return;
+ if(act==="send"){keepNote();UI.ed.date=today();if(noDays())return;
+  if(UI.ed.sc==="UAS7"&&futureDay(UI.ed,6)){const n=compute("UAS7",UI.ed.detail).days;openModal(`<h2>A semana ainda não acabou</h2><p>Se enviar agora, o seu médico recebe esta semana com <b>${n} de 7 dias</b>. Se quer continuar nos próximos dias, não precisa de enviar: o que preencheu está guardado ${draftWhere()}.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="sendZero">Enviar agora</button><button class="btn pri" data-act="close">Continuar mais tarde</button></div>`);return;}
   if(UI.ed.sc!=="UAS7"&&compute(UI.ed.sc,UI.ed.detail).total===0){openModal(`<h2>Não tem nenhuma lesão?</h2><p>A sua avaliação dá <b>0 pontos</b>, ou seja, pele sem sinais da doença. Se tem lesões, volte atrás e confirme que preencheu cada zona afetada por completo.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Voltar e preencher</button><button class="btn pri" data-act="sendZero">Não tenho lesões, enviar</button></div>`);return;}
   sendSelf();}
+ if(act==="draftDel")openModal(`<h2>Começar de novo?</h2><p>Vai apagar as respostas que ainda não enviou. O historial mantém-se.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Cancelar</button><button class="btn pri" data-act="draftDelOk">Apagar e começar de novo</button></div>`);
  if(act==="again"){UI.sent=false;UI.ed=null;render();}
  if(act==="fhirAll"){const p=P(UI.pid);logEv(p.id,WHO_DOC,"Exportou a ficha completa em HL7 FHIR");save();showFHIR({resourceType:"Bundle",type:"collection",entry:[{resource:{resourceType:"Patient",id:p.id,identifier:[{type:{text:"Nº processo"},value:p.proc},{type:{text:"Nº utente SNS"},value:p.utente}],name:[{text:p.nome}]}},...sorted(p.id).map(a=>({resource:fhir(p.id,a)})),...sorted(p.id).flatMap(a=>a.photos.map((src,j)=>({resource:{resourceType:"Media",id:`${a.id}-f${j+1}`,status:"completed",type:{text:"Fotografia clínica"},subject:{reference:`Patient/${p.id}`},createdDateTime:a.date,content:{contentType:"image/jpeg",size:Math.round((src.length-src.indexOf(",")-1)*3/4),title:`Fotografia ${j+1} da avaliação de ${fmt(a.date)} (imagem enviada à parte)`}}}))),...(DB.meds[p.id]||[]).map(m=>({resource:{resourceType:"MedicationStatement",id:m.id,status:m.ativo===false?"on-hold":"active",medicationCodeableConcept:{text:`${m.nome} ${m.dose}`},subject:{reference:`Patient/${p.id}`},effectivePeriod:{start:m.inicio,end:m.fim||undefined},dosage:[{text:posologia(m),route:{text:m.via},patientInstruction:m.desc}]}}))]});}
- if(act==="reset"){DB=seed();save();UI.pid="p1";UI.view="list";UI.ed=null;UI.tab="aval";UI.q="";render();}
+ if(act==="reset"){limparRascunhos();DB=seed();save();UI.pid="p1";UI.view="list";UI.ed=null;UI.tab="aval";UI.q="";render();}
  if(act==="medNew")medForm(null);
  if(act==="ptNew")ptForm();
  if(act==="gateOk"){const g=id=>document.getElementById(id).checked,info=g("g_info"),f=g("g_fotos"),ia=g("g_ia"),p=P(UI.patientAs);
@@ -1199,9 +1232,14 @@ document.getElementById("app").addEventListener("change",e=>{
  if(t.dataset.sel){setPath(UI.ed.detail,t.dataset.sel,+t.value);keepNote();rerenderEditor();}
  if(t.dataset.chk){setPath(UI.ed.detail,t.dataset.chk,t.dataset.chk==="child"?t.checked:(t.checked?1:0));rerenderEditor();}
  if(t.id==="edDate")UI.ed.date=t.value;
+ if(t.id==="edIni"){const v=t.value;
+  if(!v||v>today())toast("Escolha uma data até hoje.");
+  else if(UI.ed.detail.days.some((x,i)=>x.some(y=>y!==null)&&addDays(v,i)>today()))toast("Com essa data, um dia já preenchido ficava no futuro.");
+  else UI.ed.ini=v;
+  rerenderEditor();}
 });
 document.getElementById("app").addEventListener("input",e=>{
- const t=e.target;if(t.dataset.range){setPath(UI.ed.detail,t.dataset.range,+t.value);const k=t.dataset.range.split(".")[1];const pv=document.getElementById("pv-"+k);if(pv)pv.textContent=t.value+"%";}
+ const t=e.target;if(t.id==="note"&&UI.ed&&UI.ed.lay){UI.ed.note=t.value;saveDraft();}if(t.dataset.range){setPath(UI.ed.detail,t.dataset.range,+t.value);const k=t.dataset.range.split(".")[1];const pv=document.getElementById("pv-"+k);if(pv)pv.textContent=t.value+"%";}
 });
 document.getElementById("app").addEventListener("change",e=>{const t=e.target;if(t.dataset.range){UI.ed.sel=t.dataset.range.split(".")[1];rerenderEditor();}});
 load();
