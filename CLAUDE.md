@@ -33,8 +33,10 @@ Cada alteração à app atualiza o CLAUDE.md no mesmo pull request, se mudar a e
 - Nada de dados de pessoas reais até o RGPD e o regulamento dos dispositivos médicos estarem tratados.
 
 ## Design
-- Azul-petróleo (`--bar`, `--acc`) para menu e botões. Verde, laranja e vermelho só para gravidade e estado, sempre com a categoria escrita.
-- Inter no texto e Bricolage Grotesque nos títulos, ambas locais. Contraste do texto de pelo menos 4,5.
+- Direção tirada da skill `ui-ux-pro-max`: blocos de tamanhos diferentes (`.bento`, `.tile`), em que o mais importante ocupa mais espaço, sobre fundo ciano claro.
+- Ciano escuro (`--acc`) para menu e botões. Verde, laranja e vermelho só para gravidade e estado, sempre com a categoria escrita. Por isso não se usa o verde que a skill sugere para botões.
+- Noto Sans no texto e Figtree nos títulos, ambas locais. Contraste do texto de pelo menos 4,5. Ícones em SVG (`IC`), não emojis.
+- Movimento segundo a skill `design-motion-principles`: até 0,5 s nos elementos e 0,7 s nas linhas dos gráficos, só ao mudar de ecrã ou de separador ou para confirmar uma ação. Nunca ao responder a uma escala, nunca em ciclo, nunca para quem usa o teclado. Os números da pontuação não são animados, para não mostrar valores errados.
 - Nunca obrigar a andar para o lado: listas que abrem ou cartões em vez de tabelas largas.
 - Respeitar `prefers-reduced-motion`. Tudo o que se clica funciona também com o teclado.
 - Mudanças visíveis e com carácter, sem retirar funções nem legibilidade.
@@ -42,7 +44,7 @@ Cada alteração à app atualiza o CLAUDE.md no mesmo pull request, se mudar a e
 ## Como trabalhar
 - Textos da app, documentação e pull requests em português europeu, em frases simples.
 - Mostrar uma pré-visualização antes de aceitar uma mudança visual. Fazer commit só quando a pessoa responsável der luz verde. Aceitar um pull request em `main` publica logo o site, por isso precisa também de um sim.
-- Skills, quando estiverem instaladas: `frontend-design` nas mudanças visuais; de `superpowers`, `brainstorming` e `writing-plans` antes de uma função nova, `systematic-debugging` nos erros e `verification-before-completion` antes de dar algo por feito. As regras deste ficheiro ganham às das skills.
+- Skills, quando estiverem instaladas: `ui-ux-pro-max` e `frontend-design` nas mudanças visuais, `design-motion-principles` nas animações; de `superpowers`, `brainstorming` e `writing-plans` antes de uma função nova, `systematic-debugging` nos erros e `verification-before-completion` antes de dar algo por feito. As regras deste ficheiro ganham às das skills.
 - Código ou letras de terceiros só depois de verificar a licença, e com ela incluída.
 
 ## Estado atual (28 de dezembro de 2026)
