@@ -2,8 +2,8 @@
    As regras de acesso estão na base de dados (supabase/migrations); aqui só se mostra o que ela devolve. */
 (function(){
 const C=window.DERMASCORE;if(!C||!C.url||!C.chave)return;
-const MIN_PASS=10,PARADO_MIN=20,ATUALIZA_S=60;
-let sb,eu=null,busy=false,ultimo=Date.now(),aviso="",recuperar=/type=recovery/.test(location.hash);
+const MIN_PASS=10,ATUALIZA_S=60;
+let sb,eu=null,busy=false,aviso="",recuperar=/type=recovery/.test(location.hash);
 const $=id=>document.getElementById(id);
 
 /* "Manter sessão": guarda no aparelho. Sem isso, a sessão acaba ao fechar o separador. */
@@ -44,7 +44,7 @@ async function recebe(f){
  const id=f.doente.id,p=pessoa(f.doente);
  await Promise.all(f.ass.filter(a=>a.fotos.some(x=>!FOTOS.has(x))).map(async a=>{const r=await rpc("fotografias",{p_avaliacao:a.id});Object.entries(r).forEach(([k,v])=>FOTOS.set(k,v));}));
  poe(p);meds(id,f.meds);DB.sug[id]=f.sug;DB.log[id]=f.log;DB.conta[id]=f.conta;
- if(f.cons)DB.cons[id]={info:{date:f.cons.info},fotos:{ok:!!f.cons.fotos,date:f.cons.fotos},ia:{ok:false,date:null}};else delete DB.cons[id];
+ if(f.cons)DB.cons[id]={info:{date:f.cons.info},fotos:{ok:!!f.cons.fotos,date:f.cons.fotos},ia:{ok:false,date:null},tomas:{ok:f.cons.tomas!==false,date:null}};else delete DB.cons[id];
  DB.ass[id]=f.ass.map(a=>{let sub={};try{sub=compute(p.sc,a.detail).sub;}catch(e){}
   const ids=a.fotos.filter(x=>FOTOS.has(x));
   return{id:a.id,date:a.date,total:a.total,days:a.days??undefined,sub,detail:a.detail,note:a.note,status:a.status,origin:ORIG(a),fotoIds:ids,photos:ids.map(x=>FOTOS.get(x))};});
@@ -52,29 +52,31 @@ async function recebe(f){
 async function lista(){
  const l=await rpc("lista_doentes"),vistos=new Set(l.map(d=>d.id));
  DB.patients=DB.patients.filter(p=>vistos.has(p.id));
- l.forEach(d=>{poe(pessoa(d));if(d.id===UI.pid&&DB.log[d.id])return;
+ l.forEach(d=>{poe(pessoa(d));if(d.cons)DB.cons[d.id]={info:{date:d.cons.info},fotos:{ok:!!d.cons.fotos,date:d.cons.fotos},ia:{ok:false,date:null},tomas:{ok:d.cons.tomas!==false,date:null}};else delete DB.cons[d.id];
+  if(d.id===UI.pid&&DB.log[d.id])return;
   meds(d.id,d.meds);DB.ass[d.id]=d.ass.map(a=>({...a,days:a.days??undefined,sub:{},photos:[],note:"",origin:""}));});
  DB.patients.sort((a,b)=>a.nome.localeCompare(b.nome,"pt"));
 }
 
 /* ---------- Entrada ---------- */
 const campo=(id,l,tipo,auto,extra="")=>`<label class="fld"><span>${l}</span><input id="${id}" type="${tipo}" autocomplete="${auto}" required ${extra}></label>`;
+const VOLTA=`<button type="button" class="btn sm" style="margin-top:22px" data-ini="inicio">Voltar ao início</button>`;
 const ECRAS={
  entrar:()=>`<h2>Entrar</h2><form data-f="entrar">${campo("l_mail","Email","email","username")}${campo("l_pass","Palavra-passe","password","current-password")}
-  <label class="ck"><input type="checkbox" id="l_manter"><span>Manter a sessão neste aparelho. Não use em computadores partilhados.</span></label>
-  <div class="row" style="margin-top:14px"><button class="btn pri">Entrar</button><button type="button" class="btn" data-ir="criar">Criar conta</button><button type="button" class="btn" data-ir="esqueci">Esqueci-me da palavra-passe</button></div></form>`,
+  <label class="ck"><input type="checkbox" id="l_manter" checked><span>Manter a sessão neste aparelho. Desmarque num computador partilhado.</span></label>
+  <div class="row" style="margin-top:14px"><button class="btn pri">Entrar</button><button type="button" class="btn" data-ir="criar">Criar conta</button><button type="button" class="btn" data-ir="esqueci">Esqueci-me da palavra-passe</button></div></form>${VOLTA}`,
  criar:()=>`<h2>Criar conta</h2><p class="muted">Precisa de um código de acesso. O doente recebe-o do seu médico; o médico, do administrador.</p><form data-f="criar">${campo("l_mail","Email","email","username")}
   ${campo("l_pass",`Palavra-passe (pelo menos ${MIN_PASS} caracteres)`,"password","new-password",`minlength="${MIN_PASS}"`)}${campo("l_pass2","Repita a palavra-passe","password","new-password")}
   <p class="small muted" style="margin:12px 0 0">Antes de criar a conta, leia a <a href="privacidade.html" target="_blank" rel="noopener">política de privacidade</a> e os <a href="termos.html" target="_blank" rel="noopener">termos de utilização</a>. Nesta fase são rascunhos.</p>
-  <div class="row" style="margin-top:14px"><button class="btn pri">Criar conta</button><button type="button" class="btn" data-ir="entrar">Já tenho conta</button></div></form>`,
+  <div class="row" style="margin-top:14px"><button class="btn pri">Criar conta</button><button type="button" class="btn" data-ir="entrar">Já tenho conta</button></div></form>${VOLTA}`,
  codigo:()=>`<h2>Código de acesso</h2><p class="muted">Escreva o código que lhe deram. Só se usa uma vez e liga esta conta à sua ficha.</p><form data-f="codigo"><label class="fld"><span>Código</span><input id="l_cod" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" required></label>
-  <div class="row" style="margin-top:14px"><button class="btn pri">Ativar conta</button><button type="button" class="btn" data-ir="sair">Sair</button></div></form>`,
+  <div class="row" style="margin-top:14px"><button class="btn pri">Ativar conta</button><button type="button" class="btn" data-ir="sair">Usar outra conta</button></div></form>`,
  esqueci:()=>`<h2>Recuperar a palavra-passe</h2><form data-f="esqueci">${campo("l_mail","Email","email","username")}<div class="row" style="margin-top:14px"><button class="btn pri">Enviar email</button><button type="button" class="btn" data-ir="entrar">Voltar</button></div></form>`,
  nova:()=>`<h2>Nova palavra-passe</h2><form data-f="nova">${campo("l_pass",`Palavra-passe (pelo menos ${MIN_PASS} caracteres)`,"password","new-password",`minlength="${MIN_PASS}"`)}${campo("l_pass2","Repita a palavra-passe","password","new-password")}<div class="row" style="margin-top:14px"><button class="btn pri">Guardar</button></div></form>`,
- espera:()=>`<p class="muted" style="margin:0">A abrir…</p>`,
  falha:()=>`<h2>Sem ligação</h2><p>${esc(aviso)}</p><button class="btn pri" data-ir="recarregar">Tentar de novo</button>`
 };
 function ecra(k,info){
+ document.body.classList.remove("ini");
  $("nav").hidden=true;$("nav").style.display="none";
  $("app").innerHTML=`<div class="card gate" style="margin:0 auto;max-width:480px" id="conta">${info?`<div class="alert good" style="margin:0 0 14px"><span class="ai">i</span><div>${esc(info)}</div></div>`:""}${ECRAS[k]()}<div id="l_err" class="small" role="alert" style="color:var(--sev);margin-top:10px"></div></div>`;
  const c=$("conta");
@@ -88,7 +90,7 @@ const aqui=()=>location.origin+location.pathname;
 const ok=r=>{if(r.error)throw r.error;return r.data;};
 const FORMS={
  entrar:async()=>{localStorage.setItem("ds-manter",$("l_manter").checked?"1":"0");ok(await sb.auth.signInWithPassword({email:v("l_mail").trim(),password:v("l_pass")}));await entra();},
- criar:async()=>{const password=passNova();localStorage.setItem("ds-manter","0");const d=ok(await sb.auth.signUp({email:v("l_mail").trim(),password,options:{emailRedirectTo:aqui()}}));
+ criar:async()=>{const password=passNova();localStorage.setItem("ds-manter","1");const d=ok(await sb.auth.signUp({email:v("l_mail").trim(),password,options:{emailRedirectTo:aqui()}}));
   if(d.session)await entra();else ecra("entrar","Enviámos-lhe um email. Abra a ligação que lá está para confirmar a conta e depois entre aqui.");},
  codigo:async()=>{await rpc("usar_convite",{p_codigo:v("l_cod")});await entra();},
  esqueci:async()=>{ok(await sb.auth.resetPasswordForEmail(v("l_mail").trim(),{redirectTo:aqui()}));ecra("entrar","Se existir uma conta com esse email, vai receber uma ligação para escolher outra palavra-passe.");},
@@ -96,12 +98,6 @@ const FORMS={
 };
 /* Rascunhos da autoavaliação são dados de saúde: não ficam no aparelho depois de sair. */
 function limpa(){if(typeof limparRascunhos==="function")limparRascunhos();}
-function pedeSair(){
- const p=eu&&eu.papel==="doente"&&P(UI.patientAs);
- if(!p||typeof draftOf!=="function"||!draftOf(p)){sair();return;}
- openModal(`<h2>Tem uma avaliação por enviar</h2><p>Se sair agora, as respostas que ainda não enviou são apagadas deste aparelho.</p><div class="row" style="justify-content:flex-end"><button class="btn" id="sairJa">Apagar e sair</button><button class="btn pri" data-act="close">Ficar</button></div>`);
- $("sairJa").onclick=sair;
-}
 async function sair(){limpa();try{await sb.auth.signOut({scope:"local"});}catch(e){}cofre.removeItem("ds-sessao");location.replace(aqui());}
 
 async function entra(){
@@ -112,9 +108,7 @@ async function entra(){
  if(eu.papel==="medico")await lista();
  else{const f=await rpc("ficha");UI.patientAs=f.doente.id;await recebe(f);}
  const n=$("nav");n.hidden=false;n.style.display="";
- n.querySelectorAll("button").forEach(b=>b.hidden=b.dataset.m===(eu.papel==="medico"?"doente":"medico"));
- $("sair").hidden=false;$("sair").title="Sair ("+eu.nome+")";ultimo=Date.now();
- render();
+ comecar(eu.papel);
 }
 
 /* Traz o que mudou noutros aparelhos, sem mexer em nada que esteja a ser preenchido. */
@@ -127,13 +121,12 @@ async function atualiza(){
 }
 
 const L=document.head.appendChild(document.createElement("style"));
-L.textContent="body.busy{cursor:progress}body.busy #app,body.busy #mbox{pointer-events:none;opacity:.65;transition:opacity .2s .25s}.cod{font:600 24px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;text-align:center;padding:16px;background:var(--fill);border-radius:14px;margin:14px 0;user-select:all}.faixa{background:#fff4e0;color:#8a4b00;text-align:center;font-size:13px;padding:7px 14px}nav button[hidden]{display:none!important}@media(max-width:700px){nav{grid-template-columns:1fr 1fr!important}}";
+L.textContent="body.busy{cursor:progress}body.busy #app,body.busy #mbox{pointer-events:none;opacity:.65;transition:opacity .2s .25s}.cod{font:600 24px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;text-align:center;padding:16px;background:var(--fill);border-radius:14px;margin:14px 0;user-select:all}.faixa{background:#fff4e0;color:#8a4b00;text-align:center;font-size:13px;padding:7px 14px}";
 
 window.DermaServidor={
  async start(){
   if(C.teste){const f=document.createElement("div");f.className="faixa";f.textContent="Versão de teste. Use só doentes fictícios, nunca dados de pessoas reais.";document.querySelector("header").after(f);}
-  const b=document.createElement("button");b.id="sair";b.className="btn sm";b.hidden=true;b.textContent="Sair";b.onclick=pedeSair;document.querySelector("header .in").appendChild(b);
-  ecra("espera");
+  document.body.classList.add("ini");$("app").innerHTML=`<p class="abrir muted">A abrir…</p>`;
   try{
    await new Promise((s,n)=>{const x=document.createElement("script");x.src="supabase.js";x.onload=s;x.onerror=()=>n({message:"network"});document.head.appendChild(x);});
    sb=supabase.createClient(C.url,C.chave,{auth:{storage:cofre,storageKey:"ds-sessao"}});
@@ -141,15 +134,13 @@ window.DermaServidor={
     if(ev==="SIGNED_OUT"&&eu){limpa();location.replace(aqui());}});
    const{data}=await sb.auth.getSession();
    if(recuperar&&data.session)ecra("nova");
-   else if(!data.session)ecra("entrar",recuperar||/error=/.test(location.hash)?"A ligação já não é válida. Peça outra em “Esqueci-me da palavra-passe”.":"");
+   else if(!data.session){if(recuperar||/error=/.test(location.hash))ecra("entrar","A ligação já não é válida. Peça outra em “Esqueci-me da palavra-passe”.");else inicio();}
    else await entra();
   }catch(e){aviso=msg(e);ecra("falha");}
-  ["pointerdown","keydown"].forEach(t=>addEventListener(t,()=>ultimo=Date.now(),{passive:true}));
-  /* Médico parado muito tempo: a sessão fecha, porque o ecrã pode estar à vista de outros. */
-  setInterval(()=>{if(eu&&eu.papel==="medico"&&Date.now()-ultimo>PARADO_MIN*60e3)sair();},15e3);
   setInterval(atualiza,ATUALIZA_S*1e3);document.addEventListener("visibilitychange",()=>{if(!document.hidden)atualiza();});
  },
- abrir(id){pede("ficha",{p_doente:id},()=>{if(UI.pid!==id)UI.tab="aval";UI.pid=id;UI.mlist=false;UI.view="list";UI.ed=null;render();});},
+ ir:k=>ecra(k),sair,nome:()=>eu?eu.nome:"",
+ abrir(id,vai){pede("ficha",{p_doente:id},()=>{if(vai){vai();return;}if(UI.pid!==id)UI.tab="aval";UI.pid=id;UI.mlist=false;UI.view="list";UI.ed=null;render();});},
  criarDoente(d,falha){if(busy)return;ocupado(true);rpc("criar_doente",{p_nome:d.nome,p_nasc:d.nasc,p_dx:d.dx,p_proc:d.proc,p_utente:d.utente})
   .then(async f=>{await recebe(f);DB.patients.sort((a,b)=>a.nome.localeCompare(b.nome,"pt"));closeModal();UI.pid=f.doente.id;UI.mlist=false;UI.tab="aval";UI.view="list";UI.ed=null;UI.q="";render();window.scrollTo(0,0);})
   .catch(e=>falha(msg(e))).finally(()=>ocupado(false));},
@@ -165,6 +156,7 @@ window.DermaServidor={
  removerSugestao(id){pede("remover_sugestao",{p_id:id},render);},
  confirmar(fotos){pede("confirmar_informacao",{p_fotos:fotos},()=>{UI.ptab="hoje";render();window.scrollTo(0,0);});},
  fotosOk(sim){pede("autorizar_fotos",{p_sim:sim},()=>{renderKeep();toast(sim?"Autorização registada.":"Autorização retirada. Pode voltar a dá-la quando quiser.");});},
+ tomasOk(sim){pede("partilhar_tomas",{p_sim:sim},()=>{renderKeep();toast(sim?"O seu médico volta a ver as tomas.":"O seu médico deixou de ver as tomas.");});},
  apagarFotos(){pede("apagar_fotografias",{},()=>{closeModal();render();toast("Fotografias apagadas.");});},
  exportar(pid,aval,mostra){pede("registar_exportacao",{p_doente:pid,p_avaliacao:aval},mostra);},
  conta(p){const c=DB.conta[p.id];

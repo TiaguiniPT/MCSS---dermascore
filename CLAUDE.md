@@ -10,7 +10,8 @@ Cada alteração à app atualiza o CLAUDE.md no mesmo pull request, se mudar a e
 ## Onde está cada coisa
 - `DermaScore_PWA/`: a app publicada. HTML, CSS e JavaScript simples, sem compilação nem dependências a instalar.
   - `index.html`: a página e todo o CSS da app.
-  - `app.js`: escalas e cálculo (`SCALES`, `compute`), ecrãs do médico (`viewMedico`) e do doente (`viewDoente`), demonstração (`seed`).
+  - `app.js`: escalas e cálculo (`SCALES`, `compute`), página inicial (`viewInicio`), ecrãs do médico (`viewMedico`), do doente (`viewDoente`) e Definições (`viewDef`), demonstração (`seed`).
+  - `inicio-medico.webp` e `inicio-doente.webp`: ecrãs da demonstração usados na página inicial. Refazer quando o design mudar.
   - `servidor.js`: contas e chamadas ao Supabase. `supabase.js` é a biblioteca oficial, não editar.
   - `config.js`: endereço e chave pública do Supabase. Vazio, a app abre em demonstração, com dados só no browser. Também encaminha o endereço antigo, no GitHub Pages, para a Vercel.
   - `sw.js`: uso sem internet. Um ficheiro novo da app entra na lista `F`, e a versão `C` sobe.
@@ -26,6 +27,8 @@ Cada alteração à app atualiza o CLAUDE.md no mesmo pull request, se mudar a e
 ## Regras que não se quebram
 - **Um dia por preencher nunca bloqueia o dashboard semanal e nunca conta como zero.** No UAS7, 4 a 6 dias dão uma estimativa; menos de 4, não há pontuação.
 - Uma autoavaliação em branco não é "sem doença", e fica por validar até o médico a rever.
+- O doente escolhe, nas Definições, se o médico vê as fotografias e o registo das tomas. O filtro é feito no servidor. O que está escondido aparece ao médico como "não partilha", nunca como toma falhada, e nunca é apagado.
+- As Definições têm uma sub-aba por tema (`DTABS`), com títulos formais. A sessão só termina aí, na sub-aba Conta, e pede sempre confirmação. Não há saída por inatividade. Ao entrar, quem desmarcar "Manter a sessão" sai também ao fechar o separador.
 - O texto escrito por pessoas é sempre escapado antes de entrar no HTML.
 - O browser só fala com as funções do schema `public`, nunca com as tabelas. Cada função confirma quem pede.
 - As chaves `secret` e `service_role` e a palavra-passe da base de dados nunca entram no repositório.
@@ -37,6 +40,8 @@ Cada alteração à app atualiza o CLAUDE.md no mesmo pull request, se mudar a e
 - Ciano escuro (`--acc`) para menu e botões. Verde, laranja e vermelho só para gravidade e estado, sempre com a categoria escrita. Por isso não se usa o verde que a skill sugere para botões.
 - Noto Sans no texto e Figtree nos títulos, ambas locais. Contraste do texto de pelo menos 4,5. Ícones em SVG (`IC`), não emojis.
 - Movimento segundo a skill `design-motion-principles`: até 0,5 s nos elementos e 0,7 s nas linhas dos gráficos, só ao mudar de ecrã ou de separador ou para confirmar uma ação. Nunca ao responder a uma escala, nunca em ciclo, nunca para quem usa o teclado. Os números da pontuação não são animados, para não mostrar valores errados.
+- Exceção na página inicial (`animaInicio`): os blocos aparecem ao descer e os desenhos repetem-se, só enquanto estão à vista e com um botão para os parar. Os ecrãs clínicos não têm nada disto.
+- Os botões brilham ao carregar (`.brilho`), exceto as respostas das escalas.
 - Nunca obrigar a andar para o lado: listas que abrem ou cartões em vez de tabelas largas.
 - Respeitar `prefers-reduced-motion`. Tudo o que se clica funciona também com o teclado.
 - Mudanças visíveis e com carácter, sem retirar funções nem legibilidade.
@@ -52,7 +57,7 @@ Cada alteração à app atualiza o CLAUDE.md no mesmo pull request, se mudar a e
 - Falta:
   - Recuperação de palavra-passe por email: nunca testada, faltam os Redirect URLs e o serviço de email (SMTP).
   - Confirmação de email, desligada durante os testes.
-  - Segundo fator para médicos.
+  - Segundo fator para médicos, e decidir se a sessão deve fechar por inatividade antes de haver doentes reais.
   - Ecrã para partilhar um doente com um colega.
   - Análise de fotografias por IA na versão com contas.
   - Textos legais: preencher o que está a amarelo (bases legais, prazos, menores, acordos com fornecedores, condições das escalas) e revisão por jurista ou encarregado de proteção de dados. O responsável e o contacto já lá estão, mas só para a fase de teste.
