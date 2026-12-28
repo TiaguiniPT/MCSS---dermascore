@@ -261,7 +261,7 @@ function ptGate(p){
 /* Doente: separador Privacidade */
 function ptPriv(p){
  const c=DB.cons[p.id],nPh=DB.ass[p.id].reduce((n,a)=>n+a.photos.length,0);
- const tg=(k,t,d)=>{const ok=has(p.id,k);return `<div class="cons"><div style="flex:1;min-width:0"><b>${t}</b><div class="small muted">${d}</div><div class="small ${ok?"":"muted"}" style="margin-top:4px;${ok?"color:#1e7e34":""}">${ok?`Autorizado em ${fmt(c[k].date)}`:"Não autorizado"}</div></div><button class="sw${ok?" on":""}" data-cons="${k}" role="switch" aria-checked="${ok}" aria-label="${t}"><i></i></button></div>`;};
+ const tg=(k,t,d)=>{const ok=has(p.id,k);return `<div class="cons"><div style="flex:1;min-width:0"><b>${t}</b><div class="small muted">${d}</div><div class="small ${ok?"":"muted"}" style="margin-top:4px;${ok?"color:var(--mildt)":""}">${ok?`Autorizado em ${fmt(c[k].date)}`:"Não autorizado"}</div></div><button class="sw${ok?" on":""}" data-cons="${k}" role="switch" aria-checked="${ok}" aria-label="${t}"><i></i></button></div>`;};
  return `<div class="card"><h3>As suas autorizações</h3><div class="small muted" style="margin:-6px 0 6px">Pode autorizar ou retirar a qualquer momento, com um toque. Retirar não afeta o seu acompanhamento.</div>
  ${tg("fotos","Enviar fotografias pela app","As fotografias ficam no seu processo e só a equipa que o acompanha as vê.")}
  ${SRV?"":tg("ia","Análise das fotografias por IA","O médico pode pedir a um serviço de IA (Claude, da Anthropic) uma pontuação sugerida. Só são enviadas as fotografias e o diagnóstico, nunca o seu nome nem os seus números. A decisão é sempre do médico.")}</div>
@@ -369,10 +369,10 @@ function bodySVG(fill,selKey,keyOf){
   if(back){s+=S("rect",`x="${55+o}" y="80" width="60" height="106" rx="14"`,"back")+S("rect",`x="${57+o}" y="182" width="56" height="36" rx="13"`,"butt")+S("ellipse",`cx="${cx}" cy="40" rx="22" ry="27"`,"scalp");}
   else{s+=S("rect",`x="${55+o}" y="80" width="60" height="62" rx="14"`,"chest")+S("rect",`x="${57+o}" y="140" width="56" height="52" rx="9"`,"abd")+S("ellipse",`cx="${cx}" cy="200" rx="11" ry="10"`,"gen");
    s+=S("ellipse",`cx="${cx}" cy="40" rx="22" ry="27"`,"face")+S("ellipse",`cx="${61+o}" cy="42" rx="5" ry="9"`,"ear")+S("ellipse",`cx="${109+o}" cy="42" rx="5" ry="9"`,"ear")+S("ellipse",`cx="${cx}" cy="45" rx="4.5" ry="7"`,"nose");}
-  s+=`<text x="${cx}" y="388" text-anchor="middle" font-size="12" fill="#8e8e93">${back?"Costas":"Frente"}</text>`;return s;};
+  s+=`<text x="${cx}" y="388" text-anchor="middle" font-size="12" fill="#56666b">${back?"Costas":"Frente"}</text>`;return s;};
  return `<svg viewBox="0 0 340 396" xmlns="http://www.w3.org/2000/svg">${fig(0,false)}${fig(170,true)}</svg>`;
 }
-function heat(v,max){if(!v)return"#f2f2f7";const t=Math.min(1,v/max);const a=[255,214,210],b=[215,30,20];return`rgb(${a.map((x,i)=>Math.round(x+(b[i]-x)*t)).join(",")})`;}
+function heat(v,max){if(!v)return"#eef3f3";const t=Math.min(1,v/max);const a=[255,214,210],b=[215,30,20];return`rgb(${a.map((x,i)=>Math.round(x+(b[i]-x)*t)).join(",")})`;}
 
 /* ===================== EDITORES ===================== */
 function setPath(o,path,val){const ks=path.split(".");let x=o;for(let i=0;i<ks.length-1;i++)x=x[ks[i]];x[ks[ks.length-1]]=val;}
@@ -384,7 +384,7 @@ function editorHTML(){
   const sel=e.sel||"peito",isScalp=sel==="couro";
   const name=isScalp?"Couro cabeludo":PDAI_SKIN.find(z=>z[0]===sel)[1];
   const opts=isScalp?PDAI_SCALP_OPT:PDAI_SKIN_OPT,cur=isScalp?d.couro:d.skin[sel],path=isScalp?"couro":"skin."+sel;
-  h+=`<div class="ed"><div class="map card" style="margin:0"><h3>${lay?"Toque na zona do corpo":"Mapa corporal"}</h3>${bodySVG(k=>heat(val(k),10),sel,keyOf)}<div class="legend"><span><i style="background:#f2f2f7"></i>0</span><span><i style="background:${heat(3,10)}"></i>3</span><span><i style="background:${heat(10,10)}"></i>10</span></div></div>
+  h+=`<div class="ed"><div class="map card" style="margin:0"><h3>${lay?"Toque na zona do corpo":"Mapa corporal"}</h3>${bodySVG(k=>heat(val(k),10),sel,keyOf)}<div class="legend"><span><i style="background:#eef3f3"></i>0</span><span><i style="background:${heat(3,10)}"></i>3</span><span><i style="background:${heat(10,10)}"></i>10</span></div></div>
   <div><div class="card" style="margin:0 0 12px"><h3>${name}</h3><div class="small muted">${lay?"Bolhas, feridas ou vermelhidão nova nesta zona:":"Erosões / bolhas / eritema novo"}</div>
   ${opts.map(o=>`<button class="opt ${cur===o[0]?"on":""}" data-path="${path}" data-val="${o[0]}"><b>${o[0]}</b>${lay?o[2]:o[1]}</button>`).join("")}
   <label class="row small" style="margin-top:8px;flex-wrap:nowrap"><input type="checkbox" data-chk="${isScalp?"couroDmg":"dmg."+sel}" ${(isScalp?d.couroDmg:d.dmg[sel])?"checked":""}> ${lay?"Há manchas escuras ou avermelhadas de feridas que já sararam":"Dano: hiperpigmentação/eritema pós-inflamatório (1 ponto)"}</label></div>
@@ -407,8 +407,8 @@ function editorHTML(){
   h+=`<div class="ed"><div class="card map" style="margin:0"><h3>${lay?"A sua cabeça vista de cima":"Couro cabeludo (vista superior)"}</h3>
   <svg viewBox="0 0 200 230"><defs>${["L","R","B","T"].map(c=>`<clipPath id="c${c}">${c==="L"?'<rect x="0" y="0" width="55" height="230"/>':c==="R"?'<rect x="145" y="0" width="55" height="230"/>':c==="B"?'<rect x="55" y="150" width="90" height="80"/>':'<rect x="55" y="0" width="90" height="150"/>'}</clipPath>`).join("")}</defs>
   ${[["esq","L"],["dir","R"],["post","B"],["topo","T"]].map(([k,c])=>`<ellipse class="rg${(e.sel||"topo")===k?" sel":""}" data-salt="${k}" cx="100" cy="112" rx="85" ry="100" fill="${col(k)}" clip-path="url(#c${c})"/>`).join("")}
-  <text x="100" y="18" text-anchor="middle" font-size="10" fill="#8e8e93">testa</text><text x="100" y="226" text-anchor="middle" font-size="10" fill="#8e8e93">nuca</text>
-  <text x="28" y="116" text-anchor="middle" font-size="9" fill="#333">esq.</text><text x="172" y="116" text-anchor="middle" font-size="9" fill="#333">dir.</text><text x="100" y="95" text-anchor="middle" font-size="10" fill="#333">topo</text><text x="100" y="190" text-anchor="middle" font-size="10" fill="#333">nuca</text></svg></div>
+  <text x="100" y="9" text-anchor="middle" font-size="10" fill="#56666b">testa</text><text x="100" y="226" text-anchor="middle" font-size="10" fill="#56666b">nuca</text>
+  <text x="28" y="116" text-anchor="middle" font-size="9" fill="#16282d">esq.</text><text x="172" y="116" text-anchor="middle" font-size="9" fill="#16282d">dir.</text><text x="100" y="95" text-anchor="middle" font-size="10" fill="#16282d">topo</text><text x="100" y="190" text-anchor="middle" font-size="10" fill="#16282d">nuca</text></svg></div>
   <div class="card" style="margin:0"><h3>${lay?"Que percentagem de cabelo perdeu em cada zona?":"% de queda por região"}</h3>
   ${SALT_REG.map(([k,l,w])=>`<div style="margin:10px 0"><div class="row"><b style="flex:1">${l}</b><span class="tag">${w}% do couro cabeludo</span><b id="pv-${k}" style="min-width:44px;text-align:right">${d.pct[k]}%</b></div><input type="range" min="0" max="100" step="5" value="${d.pct[k]}" data-range="pct.${k}"></div>`).join("")}</div></div>`;
  }
@@ -420,8 +420,8 @@ function editorHTML(){
  if(sc==="UAS7"){
   const W=lay?["Nenhuma","Poucas (< 20)","Várias (20–50)","Muitas (> 50 ou placas grandes)"]:["0","< 20","20–50","> 50"];
   const I=lay?["Nenhuma","Ligeira","Incomoda","Intensa (impede o dia a dia ou o sono)"]:["Ausente","Ligeiro","Moderado","Intenso"];
-  h+=`<div class="card" style="overflow:auto">${lay?`<label class="row small" style="margin-bottom:8px"><b>O dia 1 foi em</b> <input type="date" id="edIni" value="${e.ini}" max="${today()}"><span class="muted">Se já tem dias anteriores para registar, mude esta data.</span></label>`:""}<table><caption class="small muted" style="text-align:left;caption-side:bottom;padding-top:6px">${lay?"Registe um dia de cada vez: as respostas ficam guardadas "+(draftKeep()?"neste aparelho até enviar":draftWhere())+". Se falhou um dia, deixe-o em branco; se não teve nada, escolha “Nenhuma”. Para limpar uma resposta, toque nela outra vez.":"UAS7 = soma dos 7 dias. Deixe em branco os dias sem registo: não contam como 0."}</caption><tr><th>Dia</th><th>${lay?"Borbulhas / pápulas nas 24 h":"Pápulas (24 h)"}</th><th>${lay?"Comichão":"Prurido"}</th></tr>
-  ${d.days.map((x,i)=>futureDay(e,i)?`<tr><td><b>${i+1}</b><div class="small muted">${fmt(dayDate(e,i)).slice(0,5)}</div></td><td colspan="2" class="small muted">Pode registar este dia a partir de ${fmt(dayDate(e,i)).slice(0,5)}.</td></tr>`:`<tr><td><b>${i+1}</b>${lay?`<div class="small muted">${fmt(dayDate(e,i)).slice(0,5)}</div>`:""}</td><td>${seg(`days.${i}.0`,x[0],4,W.map((t,j)=>`${j} · ${t}`))}</td><td>${seg(`days.${i}.1`,x[1],4,I.map((t,j)=>`${j} · ${t}`))}</td></tr>`).join("")}</table></div>`;
+  h+=`<div class="card" style="overflow:auto">${lay?`<label class="row small" style="margin-bottom:8px"><b>O dia 1 foi em</b> <input type="date" id="edIni" value="${e.ini}" max="${today()}"><span class="muted">Se já tem dias anteriores para registar, mude esta data.</span></label>`:""}<table class="stk uas"><caption class="small muted" style="text-align:left;caption-side:bottom;padding-top:6px">${lay?"Registe um dia de cada vez: as respostas ficam guardadas "+(draftKeep()?"neste aparelho até enviar":draftWhere())+". Se falhou um dia, deixe-o em branco; se não teve nada, escolha “Nenhuma”. Para limpar uma resposta, toque nela outra vez.":"UAS7 = soma dos 7 dias. Deixe em branco os dias sem registo: não contam como 0."}</caption><tr><th>Dia</th><th>${lay?"Borbulhas / pápulas nas 24 h":"Pápulas (24 h)"}</th><th>${lay?"Comichão":"Prurido"}</th></tr>
+  ${d.days.map((x,i)=>futureDay(e,i)?`<tr><td><b>${i+1}</b><div class="small muted">${fmt(dayDate(e,i)).slice(0,5)}</div></td><td colspan="2" class="small muted">Pode registar este dia a partir de ${fmt(dayDate(e,i)).slice(0,5)}.</td></tr>`:`<tr><td><b>${i+1}</b>${lay?`<div class="small muted">${fmt(dayDate(e,i)).slice(0,5)}</div>`:""}</td><td data-l="${lay?"Borbulhas / pápulas nas 24 h":"Pápulas (24 h)"}">${seg(`days.${i}.0`,x[0],4,W.map((t,j)=>`${j} · ${t}`))}</td><td data-l="${lay?"Comichão":"Prurido"}">${seg(`days.${i}.1`,x[1],4,I.map((t,j)=>`${j} · ${t}`))}</td></tr>`).join("")}</table></div>`;
  }
  const r=compute(sc,d),b=aBand(sc,r);
  if(partial(r))return h+`<div class="score"><div><div class="small muted">${S.nome} (0–${S.max})${r.total===null?"":" · estimativa"}</div><div class="big">${scTxt(r)}</div></div><span class="pill c-${b.cls}">${b.label}</span>${daysTag(r)}
@@ -434,16 +434,16 @@ function editorHTML(){
 /* ===================== GRÁFICO ===================== */
 function chart(pid){
  const p=P(pid),S=SCALES[p.sc],l=sorted(pid);if(!l.length)return"";
- const W=640,H=220,L=40,R=12,T=12,B=30,mx=Math.max(S.ymin,Math.ceil(Math.max(...scored(pid).map(a=>a.total))*1.15));
+ const W=innerWidth<=700?360:640,H=220,L=innerWidth<=700?28:40,R=12,T=20,B=30,mx=Math.max(S.ymin,Math.ceil(Math.max(...scored(pid).map(a=>a.total))*1.15));
  const x=i=>l.length===1?(L+W-R)/2:L+i*(W-L-R)/(l.length-1),y=v=>T+(H-T-B)*(1-v/mx);
- const colors={ok:"#007aff",mild:"#34c759",mod:"#ff9f0a",sev:"#ff3b30",vsev:"#af1d1d"};
+ const colors={ok:"#1f6fc4",mild:"#2f8f4e",mod:"#d17a00",sev:"#d2342a",vsev:"#8c1616"},ink={ok:"#14569f",mild:"#1c6637",mod:"#855000",sev:"#b3261e",vsev:"#8c1616"};
  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">`;let lo=0;
- S.bands.forEach(([lim,lab,cls])=>{const hi=Math.min(lim,mx);if(hi>lo||(lim===0)){const y1=y(hi),y0=y(lo);if(y0-y1>0.5)s+=`<rect x="${L}" y="${y1}" width="${W-L-R}" height="${y0-y1}" fill="${colors[cls]}" opacity=".07"/><text x="${W-R-4}" y="${y1+12}" text-anchor="end" font-size="10" fill="${colors[cls]}">${lab}</text>`;}lo=Math.max(lo,lim);});
- [0,.25,.5,.75,1].forEach(f=>{const v=Math.round(mx*f);s+=`<text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="10" fill="#8e8e93">${v}</text><line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#e5e5ea"/>`;});
+ S.bands.forEach(([lim,lab,cls])=>{const hi=Math.min(lim,mx);if(hi>lo||(lim===0)){const y1=y(hi),y0=y(lo);if(y0-y1>0.5)s+=`<rect x="${L}" y="${y1}" width="${W-L-R}" height="${y0-y1}" fill="${colors[cls]}" opacity=".1"/><text x="${W-R-4}" y="${y1+12}" text-anchor="end" font-size="11" font-weight="600" fill="${ink[cls]}">${lab}</text>`;}lo=Math.max(lo,lim);});
+ [0,.25,.5,.75,1].forEach(f=>{const v=Math.round(mx*f);s+=`<text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="10" fill="#56666b">${v}</text><line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#dbe4e5"/>`;});
  /* A linha interrompe-se nas semanas sem pontuação e fica tracejada junto a uma estimativa */
- l.forEach((a,i)=>{const q=l[i-1];if(q&&q.total!==null&&a.total!==null)s+=`<line x1="${x(i-1)}" y1="${y(q.total)}" x2="${x(i)}" y2="${y(a.total)}" stroke="#0071e3" stroke-width="2.5" stroke-linecap="round"${partial(a)||partial(q)?' stroke-dasharray="5 6"':""}/>`;});
- l.forEach((a,i)=>{if(a.total===null){const an=i===l.length-1&&i?"end":"middle",tx=i===l.length-1&&i?W:x(i);s+=`<text x="${tx}" y="${H-16}" text-anchor="${an}" font-size="10" fill="#8e8e93">${fmt(a.date).slice(0,5)}</text><text x="${tx}" y="${H-4}" text-anchor="${an}" font-size="10" fill="#a35f00">${a.days} de 7 dias</text>`;return;}
-  const c=colors[band(p.sc,a.total).cls];s+=`<circle cx="${x(i)}" cy="${y(a.total)}" r="5.5" fill="${a.status==="pendente"?"#fff":c}" stroke="${c}" stroke-width="2.5"><title>${fmt(a.date)}: ${scTxt(a)}${partial(a)?` (estimativa, ${a.days} de 7 dias)`:""}</title></circle><text x="${x(i)}" y="${y(a.total)-10}" text-anchor="middle" font-size="11" font-weight="600">${scTxt(a)}</text><text x="${x(i)}" y="${H-10}" text-anchor="middle" font-size="10" fill="#8e8e93">${fmt(a.date).slice(0,5)}</text>`;});
+ l.forEach((a,i)=>{const q=l[i-1];if(q&&q.total!==null&&a.total!==null)s+=`<line x1="${x(i-1)}" y1="${y(q.total)}" x2="${x(i)}" y2="${y(a.total)}" stroke="#0c4a56" stroke-width="2.5" stroke-linecap="round"${partial(a)||partial(q)?' stroke-dasharray="5 6"':""}/>`;});
+ l.forEach((a,i)=>{if(a.total===null){const an=i===l.length-1&&i?"end":"middle",tx=i===l.length-1&&i?W:x(i);s+=`<text x="${tx}" y="${H-16}" text-anchor="${an}" font-size="10" fill="#56666b">${fmt(a.date).slice(0,5)}</text><text x="${tx}" y="${H-4}" text-anchor="${an}" font-size="10" fill="#855000">${a.days} de 7 dias</text>`;return;}
+  const c=colors[band(p.sc,a.total).cls];s+=`<circle cx="${x(i)}" cy="${y(a.total)}" r="5.5" fill="${a.status==="pendente"?"#fff":c}" stroke="${c}" stroke-width="2.5"><title>${fmt(a.date)}: ${scTxt(a)}${partial(a)?` (estimativa, ${a.days} de 7 dias)`:""}</title></circle><text x="${x(i)}" y="${y(a.total)-10}" text-anchor="middle" font-size="11" font-weight="600">${scTxt(a)}</text><text x="${x(i)}" y="${H-10}" text-anchor="middle" font-size="10" fill="#56666b">${fmt(a.date).slice(0,5)}</text>`;});
  return s+"</svg>";
 }
 
@@ -468,7 +468,7 @@ function alerts(pid){
   out.push({t:"warn",tab:"med",m:`Tomas esquecidas nos últimos 7 dias: ${Object.entries(g).map(([k,n])=>`<b>${k}</b> (${n})`).join(", ")}.`});}
  return out;
 }
-const alertHTML=(a,clickable)=>`<div class="alert ${a.t}" ${clickable&&a.tab?`data-tab="${a.tab}" style="cursor:pointer"`:""}><span class="ai">${a.t==="good"?"✓":"!"}</span><div>${a.m}</div></div>`;
+const alertHTML=(a,clickable)=>`<div class="alert ${a.t}" ${clickable&&a.tab?`data-tab="${a.tab}" role="button" tabindex="0" style="cursor:pointer"`:""}><span class="ai">${a.t==="good"?"✓":"!"}</span><div>${a.m}</div></div>`;
 const bdg=n=>n?`<span class="bdg">${n}</span>`:"";
 
 /* ===================== VISTA MÉDICO ===================== */
@@ -478,7 +478,7 @@ function plistItems(){
  if(!DB.patients.length)return`<div class="small muted" style="padding:14px 10px">Ainda não tem doentes. Comece por criar a ficha do primeiro.</div>`;
  if(!list.length)return`<div class="small muted" style="padding:14px 10px">Nenhum doente encontrado para “${esc(UI.q)}”.</div>`;
  return list.map(q=>{const l=sorted(q.id),last=l[l.length-1],b=last?aBand(q.sc,last):null,al=alerts(q.id).some(a=>a.t!=="good");
-  return `<div class="pt ${q.id===UI.pid?"act":""}" data-pid="${q.id}"><div class="av">${esc(ini(q.nome))}</div><div style="min-width:0;flex:1"><div class="nm">${esc(q.nome)}</div><div class="pid">Nº processo ${q.proc}</div><div class="dx">${q.dx} · ${SCALES[q.sc].nome}${b?` <span class="pill c-${b.cls}" style="font-size:10.5px">${last.total===null?`${last.days} de 7 dias`:scTxt(last)}</span>`:""}</div></div>${al?'<span class="dot" title="Alerta"></span>':""}</div>`}).join("");
+  return `<div class="pt ${q.id===UI.pid?"act":""}" data-pid="${q.id}" role="button" tabindex="0"${q.id===UI.pid?' aria-current="true"':""}><div class="av">${esc(ini(q.nome))}</div><div style="min-width:0;flex:1"><div class="nm">${esc(q.nome)}</div><div class="pid">Nº processo ${q.proc}</div><div class="dx">${q.dx}</div>${b?`<div class="ptsc"><span class="pill c-${b.cls}">${SCALES[q.sc].nome} ${last.total===null?`${last.days} de 7 dias`:`${scTxt(last)} · ${b.label}`}</span></div>`:""}</div>${al?'<span class="dot" role="img" aria-label="Tem alertas" title="Tem alertas"></span>':""}</div>`}).join("");
 }
 function viewMedico(){
  const p=P(UI.pid);
@@ -512,8 +512,8 @@ function tabAval(p){
  if(!l.length)return `<div class="card done"><h2>Ainda sem avaliações</h2><p class="muted" style="max-width:520px;margin:0 auto 18px">Faça a primeira avaliação ${S.nome} para começar a acompanhar a evolução deste doente. A medicação e as sugestões já podem ser usadas nos outros separadores.</p><button class="btn pri" data-act="new">+ Primeira avaliação</button></div>`;
  return `<div class="card"><h3>Evolução · ${S.nome}</h3>${chart(p.id)}<div class="small muted">Círculo vazio = autoavaliação ainda por validar. Faixas = categorias de gravidade validadas.${l.some(partial)?" ≈ e linha tracejada = estimativa de uma semana incompleta; semanas com menos de 4 dias não têm pontuação.":""}</div></div>
  ${gallery(p.id,false)}
- <div class="card" style="overflow:auto"><h3>Avaliações</h3><table><tr><th>Data</th><th>Pontuação</th><th>Gravidade</th><th>Origem</th><th>Estado</th><th>Fotos / nota</th><th></th></tr>
- ${[...l].reverse().map(a=>{const b=aBand(p.sc,a);return `<tr><td>${fmt(a.date)}</td><td><b>${scTxt(a)}</b>${daysTag(a)}${weekStrip(a)}${a.ai?` <span class="tag aitag" title="Sugestão da IA a partir das fotografias">IA sugeriu ${nf(a.ai.total)}${a.ai.applied?", revista":""}</span>`:""}${Object.keys(a.sub).length?`<div class="small muted">${Object.entries(a.sub).map(([k,v])=>`${esc(k)} ${nf(v)}`).join(" · ")}</div>`:""}</td><td><span class="pill c-${b.cls}">${b.label}</span></td><td>${a.origin}</td><td><span class="tag ${a.status==="pendente"?"pend":""}">${a.status}</span></td>
+ <div class="card" style="overflow:auto"><h3>Avaliações</h3><table class="stk avt"><tr><th>Data</th><th>Pontuação</th><th>Gravidade</th><th>Origem</th><th>Estado</th><th>Fotos / nota</th><th></th></tr>
+ ${[...l].reverse().map(a=>{const b=aBand(p.sc,a);return `<tr><td class="dt">${fmt(a.date)}</td><td><b class="sc">${scTxt(a)}</b>${daysTag(a)}${weekStrip(a)}${a.ai?` <span class="tag aitag" title="Sugestão da IA a partir das fotografias">IA sugeriu ${nf(a.ai.total)}${a.ai.applied?", revista":""}</span>`:""}${Object.keys(a.sub).length?`<div class="small muted">${Object.entries(a.sub).map(([k,v])=>`${esc(k)} ${nf(v)}`).join(" · ")}</div>`:""}</td><td><span class="pill c-${b.cls}">${b.label}</span></td><td data-l="Origem">${a.origin}</td><td data-l="Estado"><span class="tag ${a.status==="pendente"?"pend":""}">${a.status}</span></td>
   <td class="thumbs">${a.photos.map((ph,i)=>`<img src="${ph}" data-ph="${a.id}:${i}" alt="foto">`).join("")}${a.note?`<div class="small">“${esc(a.note)}”</div>`:""}</td>
   <td style="white-space:nowrap">${a.status==="pendente"?`<button class="btn sm pri" data-review="${a.id}">Rever</button> `:""}<button class="btn sm" data-fhir="${a.id}">FHIR</button></td></tr>`}).join("")}</table></div>`;
 }
@@ -523,14 +523,14 @@ function medRow(m,doctor){
  <div><div class="row" style="gap:8px"><b style="font-size:16px">${esc(m.nome)}</b><span class="muted">${esc(m.dose)}</span><span class="tag">${esc(m.via)}</span>${off?'<span class="tag pend">suspenso</span>':""}</div>
  <div class="pos">${posologia(m)}</div><div class="desc">${esc(m.desc)}</div>
  <div class="small muted" style="margin-top:6px">Desde ${fmt(m.inicio)}${m.fim?` · até ${fmt(m.fim)}`:""}</div></div>
- ${doctor?`<div class="adh">${m.freq==="sos"?`<div class="small muted">Toma só se necessário:<br>sem lembretes</div>`:ad.pct===null?`<div class="small muted">Sem tomas previstas<br>nos últimos 7 dias</div>`:`<div class="small muted">Adesão · 7 dias</div><div class="pct" style="color:${ad.pct>=90?"var(--mild)":ad.pct>=75?"var(--mod)":"var(--sev)"}">${ad.pct}%</div>${strip(m)}<div class="small muted">${ad.ok}/${ad.due} tomas${ad.miss?` · <b style="color:var(--sev)">${ad.miss} esquecida${ad.miss>1?"s":""}</b>`:""}</div>`}
+ ${doctor?`<div class="adh">${m.freq==="sos"?`<div class="small muted">Toma só se necessário:<br>sem lembretes</div>`:ad.pct===null?`<div class="small muted">Sem tomas previstas<br>nos últimos 7 dias</div>`:`<div class="small muted">Adesão · 7 dias</div><div class="pct" style="color:${ad.pct>=90?"var(--mildt)":ad.pct>=75?"var(--modt)":"var(--sevt)"}">${ad.pct}%</div>${strip(m)}<div class="small muted">${ad.ok}/${ad.due} tomas${ad.miss?` · <b style="color:var(--sevt)">${ad.miss} esquecida${ad.miss>1?"s":""}</b>`:""}</div>`}
   <div class="row" style="justify-content:flex-end;margin-top:10px;gap:6px"><button class="btn sm" data-medit="${m.id}">Editar</button><button class="btn sm" data-moff="${m.id}">${off?"Retomar":"Suspender"}</button></div></div>`:""}</div>`;
 }
 function tabMed(p){
  const meds=DB.meds[p.id]||[],mi=missed7(p.id);
  return `<div class="card"><div class="phead" style="margin-bottom:4px"><div><h3 style="margin:0">Medicação</h3><div class="small muted">Visível para o doente, com lembretes de cada toma.</div></div><button class="btn pri sm" data-act="medNew">+ Adicionar medicamento</button></div>
  ${meds.length?meds.map(m=>medRow(m,true)).join(""):`<p class="muted">Sem medicação registada.</p>`}
- <div class="legend" style="margin-top:14px"><span><i style="background:var(--mild)"></i>todas as tomas do dia</span><span><i style="background:var(--mod)"></i>parte das tomas</span><span><i style="background:var(--sev)"></i>nenhuma toma</span><span><i style="background:#e5e5ea"></i>sem tomas previstas</span></div></div>
+ <div class="legend" style="margin-top:14px"><span><i style="background:var(--mild)"></i>todas as tomas do dia</span><span><i style="background:var(--mod)"></i>parte das tomas</span><span><i style="background:var(--sev)"></i>nenhuma toma</span><span><i style="background:#d3dcde"></i>sem tomas previstas</span></div></div>
  ${mi.length?`<div class="card"><h3>Tomas esquecidas · últimos 7 dias</h3><table><tr><th>Data</th><th>Hora</th><th>Medicamento</th></tr>${[...mi].reverse().map(x=>`<tr><td>${fmt(x.date)}</td><td>${x.time}</td><td>${esc(x.m.nome)} ${esc(x.m.dose)}</td></tr>`).join("")}</table></div>`:""}`;
 }
 function tabSug(p){
@@ -712,7 +712,7 @@ function aiBox(){
   <p class="small" style="margin:8px 0 0"><b>Como verificar:</b> compare cada linha com as fotografias (clique para ampliar). Se discordar de uma zona, corrija-a no formulário. A diferença entre a IA e a pontuação que guardar fica registada para avaliar o desempenho da IA.</p>
   ${s.lim?`<p class="small" style="margin:8px 0 0"><b>Limitações:</b> ${esc(s.lim)}</p>`:""}
   ${e.photos.length>AI_MAX?`<p class="small muted" style="margin:6px 0 0">Foram analisadas as primeiras ${AI_MAX} de ${e.photos.length} fotografias.</p>`:""}
-  <div class="row" style="margin-top:14px">${A.applied?`<span class="tag" style="background:rgba(52,199,89,.15);color:#1e7e34">Sugestão aplicada ao formulário. Reveja cada zona antes de guardar.</span><button class="btn sm" data-ai="undo">Desfazer</button>`:`<button class="btn sm pri" data-ai="apply">Aplicar sugestão ao formulário</button><button class="btn sm" data-ai="run">Analisar de novo</button><button class="btn sm" data-ai="clear">Descartar</button>`}</div></div>`;}
+  <div class="row" style="margin-top:14px">${A.applied?`<span class="tag" style="background:rgba(52,199,89,.15);color:var(--mildt)">Sugestão aplicada ao formulário. Reveja cada zona antes de guardar.</span><button class="btn sm" data-ai="undo">Desfazer</button>`:`<button class="btn sm pri" data-ai="apply">Aplicar sugestão ao formulário</button><button class="btn sm" data-ai="run">Analisar de novo</button><button class="btn sm" data-ai="clear">Descartar</button>`}</div></div>`;}
  else{h+=`${A.status==="error"?`<div class="alert bad" style="margin-top:12px"><span class="ai">!</span><div>${esc(A.msg)}</div></div>`:""}
   <div class="aigdpr small"><b>Antes de enviar (RGPD)</b><ul><li>Seguem só as fotografias e o diagnóstico, sem nome, número de processo nem metadados.</li><li>O doente autorizou esta análise${DB.cons[e.pid]&&DB.cons[e.pid].ia.date?` em ${fmt(DB.cons[e.pid].ia.date)}`:""} e pode retirar a autorização quando quiser.</li><li>O resultado é só uma sugestão: a IA não decide nada sobre o doente (art. 22.º).</li></ul>
   <label class="ck" style="margin:6px 0 0"><input type="checkbox" id="ai_ck"${A.ck?" checked":""}><span>Confirmo que as fotografias não mostram o rosto inteiro, tatuagens, documentos ou outros elementos que identifiquem o doente.</span></label>${A.ckErr?`<div class="small" style="color:var(--sev);margin-top:4px">Confirme primeiro que as fotografias não identificam o doente.</div>`:""}</div>
@@ -766,7 +766,7 @@ function viewDoente(){
  const dosesT=dosesRange(p.id,T,T),late=dosesT.filter(x=>x.st==="agora"||x.st==="esquecida");
  const nSug=(DB.sug[p.id]||[]).length;
  let h=SRV?"":`<div class="row" style="justify-content:flex-end;margin-bottom:8px"><label class="small muted">Demonstração: entrar como <select id="asSel" style="width:auto;margin-left:6px">${DB.patients.map(q=>`<option value="${q.id}" ${q.id===p.id?"selected":""}>${esc(q.nome)} (${q.dx})</option>`).join("")}</select></label></div>`;
- h+=`<div class="hero"><div class="eyebrow">Nº utente ${fmtUt(p.utente)}</div><h1>Olá, ${esc(p.nome.split(" ")[0])}.</h1><p>Aqui pode acompanhar a sua medicação, avaliar a sua pele e falar com o seu médico.</p>
+ h+=`<div class="hero"><h1>Olá, ${esc(p.nome.split(" ")[0])}.</h1><div class="pid">Nº utente ${fmtUt(p.utente)}</div><p>Aqui pode acompanhar a sua medicação, avaliar a sua pele e falar com o seu médico.</p>
  <div class="kv"><div><div class="small muted">A sua doença</div><b>${p.dx}</b></div><div><div class="small muted">Tomas de hoje</div><b>${dosesT.filter(x=>x.st==="tomada").length} de ${dosesT.length}</b></div><div><div class="small muted">Estado na última avaliação</div>${l.length?`<span class="pill c-${aBand(p.sc,l[l.length-1]).cls}">${aBand(p.sc,l[l.length-1]).label}</span>${daysTag(l[l.length-1])}`:"—"}</div></div></div>`;
  if(!DB.cons[p.id])return h+ptGate(p);
  h+=`<div class="segc">${[["hoje","Hoje",late.length],["aval","Avaliar a pele",0],["sug","Recomendações",0],["priv","Privacidade",0]].map(([k,lb,n])=>`<button class="${UI.ptab===k?"act":""}" data-ptab="${k}">${lb}${bdg(n)}</button>`).join("")}</div>`;
@@ -797,9 +797,9 @@ function viewDoente(){
 
 function viewEscalas(){
  return `<div class="card"><h1>Escalas incluídas</h1><p class="muted">Cada doença usa a escala validada de referência. As categorias de gravidade vêm da literatura indicada. A pontuação é calculada automaticamente a partir das respostas.</p>
- <div style="overflow:auto"><table><tr><th>Doença</th><th>Escala</th><th>O que mede</th><th>Intervalo</th><th>Categorias</th><th>Fonte</th></tr>
+ <div style="overflow:auto"><table class="stk"><tr><th>Doença</th><th>Escala</th><th>O que mede</th><th>Intervalo</th><th>Categorias</th><th>Fonte</th></tr>
  ${Object.entries(SCALES).map(([k,S])=>{const cats=S.bands.map(([lim,lab,cls],i)=>`<div style="margin:2px 0"><span class="pill c-${cls}">${lab}</span> <span style="white-space:nowrap">${S.txt[i]}</span></div>`).join("");
-  return `<tr><td><b>${S.doenca}</b></td><td><b>${S.nome}</b><div class="small muted">${S.longo}</div></td><td class="small">${S.mede}</td><td>${S.max?`0–${S.max}`:"0+"}</td><td class="small">${cats}</td><td class="small muted">${S.fonte}</td></tr>`}).join("")}</table></div>
+  return `<tr><td><b>${S.doenca}</b></td><td><b>${S.nome}</b><div class="small muted">${S.longo}</div></td><td class="small" data-l="O que mede">${S.mede}</td><td data-l="Intervalo">${S.max?`0–${S.max}`:"0+"}</td><td class="small" data-l="Categorias">${cats}</td><td class="small muted" data-l="Fonte">${S.fonte}</td></tr>`}).join("")}</table></div>
  <p class="small muted">Nota: no UAS7, um dia por preencher nunca conta como 0. Com 4 a 6 dias, a app mostra uma estimativa (média dos dias preenchidos × 7), sempre assinalada com ≈; com menos de 4 dias não há pontuação. É a regra usada em ensaios clínicos (NCT02392624, NCT04210843).</p>
   <p class="small muted">Nota: no PASI, o consenso europeu também usa BSA e DLQI; aqui mostra-se só o critério PASI.</p></div>
  <div class="card"><h2>Regras de alerta do protótipo</h2><ul><li><b>Autoavaliação por validar</b>: o doente enviou uma avaliação que o médico ainda não reviu.</li><li><b>Agravamento</b>: a última avaliação está numa categoria de gravidade mais alta do que a anterior.</li><li><b>Aumento ≥ 25%</b> (e de pelo menos 2 pontos) em relação à avaliação anterior, mesmo sem mudar de categoria.</li><li><b>Resposta ao tratamento</b> (PASI e EASI): redução ≥ 50% ou ≥ 75% face à primeira avaliação (PASI 50/75, EASI 50/75).</li></ul>
@@ -913,6 +913,7 @@ document.getElementById("modal").onclick=e=>{
   DB.ass[id]=[];DB.meds[id]=[];DB.sug[id]=[];DB.log[id]=[];logEv(id,WHO_DOC,"Criou a ficha do doente");
   save();closeModal();UI.pid=id;UI.mlist=false;UI.tab="aval";UI.view="list";UI.ed=null;UI.q="";render();window.scrollTo(0,0);}
 };
+document.getElementById("app").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.getAttribute("role")==="button"){e.preventDefault();e.target.click();}});
 document.getElementById("app").addEventListener("click",e=>{
  const t=e.target.closest("[data-pid],[data-path],[data-shape],[data-salt],[data-cnt],[data-act],[data-fhir],[data-review],[data-ph],[data-tab],[data-ptab],[data-take],[data-medit],[data-moff],[data-sdel],[data-cons],[data-lb],[data-phdel],[data-phed],[data-ai]");if(!t)return;
  if(t.dataset.ai){aiAction(t.dataset.ai);return;}
