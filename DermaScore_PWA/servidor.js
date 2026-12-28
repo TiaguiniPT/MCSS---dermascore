@@ -93,7 +93,15 @@ const FORMS={
  esqueci:async()=>{ok(await sb.auth.resetPasswordForEmail(v("l_mail").trim(),{redirectTo:aqui()}));ecra("entrar","Se existir uma conta com esse email, vai receber uma ligação para escolher outra palavra-passe.");},
  nova:async()=>{ok(await sb.auth.updateUser({password:passNova()}));recuperar=false;history.replaceState(null,"",aqui());await entra();}
 };
-async function sair(){try{await sb.auth.signOut({scope:"local"});}catch(e){}cofre.removeItem("ds-sessao");location.replace(aqui());}
+/* Rascunhos da autoavaliação são dados de saúde: não ficam no aparelho depois de sair. */
+function limpa(){if(typeof limparRascunhos==="function")limparRascunhos();}
+function pedeSair(){
+ const p=eu&&eu.papel==="doente"&&P(UI.patientAs);
+ if(!p||typeof draftOf!=="function"||!draftOf(p)){sair();return;}
+ openModal(`<h2>Tem uma avaliação por enviar</h2><p>Se sair agora, as respostas que ainda não enviou são apagadas deste aparelho.</p><div class="row" style="justify-content:flex-end"><button class="btn" id="sairJa">Apagar e sair</button><button class="btn pri" data-act="close">Ficar</button></div>`);
+ $("sairJa").onclick=sair;
+}
+async function sair(){limpa();try{await sb.auth.signOut({scope:"local"});}catch(e){}cofre.removeItem("ds-sessao");location.replace(aqui());}
 
 async function entra(){
  eu=await rpc("eu");
@@ -123,13 +131,13 @@ L.textContent="body.busy{cursor:progress}body.busy #app,body.busy #mbox{pointer-
 window.DermaServidor={
  async start(){
   if(C.teste){const f=document.createElement("div");f.className="faixa";f.textContent="Versão de teste. Use só doentes fictícios, nunca dados de pessoas reais.";document.querySelector("header").after(f);}
-  const b=document.createElement("button");b.id="sair";b.className="btn sm";b.hidden=true;b.textContent="Sair";b.onclick=sair;document.querySelector("header .in").appendChild(b);
+  const b=document.createElement("button");b.id="sair";b.className="btn sm";b.hidden=true;b.textContent="Sair";b.onclick=pedeSair;document.querySelector("header .in").appendChild(b);
   ecra("espera");
   try{
    await new Promise((s,n)=>{const x=document.createElement("script");x.src="supabase.js";x.onload=s;x.onerror=()=>n({message:"network"});document.head.appendChild(x);});
    sb=supabase.createClient(C.url,C.chave,{auth:{storage:cofre,storageKey:"ds-sessao"}});
    sb.auth.onAuthStateChange(ev=>{if(ev==="PASSWORD_RECOVERY"){recuperar=true;eu=null;setTimeout(()=>ecra("nova"));}
-    if(ev==="SIGNED_OUT"&&eu)location.replace(aqui());});
+    if(ev==="SIGNED_OUT"&&eu){limpa();location.replace(aqui());}});
    const{data}=await sb.auth.getSession();
    if(recuperar&&data.session)ecra("nova");
    else if(!data.session)ecra("entrar",recuperar||/error=/.test(location.hash)?"A ligação já não é válida. Peça outra em “Esqueci-me da palavra-passe”.":"");
