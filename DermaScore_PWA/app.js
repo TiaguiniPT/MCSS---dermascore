@@ -204,8 +204,8 @@ const futureDay=(e,i)=>!!e.lay&&dayDate(e,i)>today();
 
 /* ===================== PRIVACIDADE E RGPD ===================== */
 const WHO_DOC="Dr.ª Inês Carvalho · Dermatologia",WHO_PT="O próprio doente";
-/* Com contas não se mostra um hospital nem um contacto inventados: ficam por definir, como na política de privacidade. */
-const EPD=SRV?"por definir, nesta versão de teste":"epd@hospital-exemplo.pt",RESP=SRV?"a instituição responsável, por definir nesta versão de teste":"o hospital onde é seguido";
+/* Com contas mostra-se quem responde pelos dados na fase de teste, como na política de privacidade. Na demonstração, um hospital fictício. */
+const EPD=SRV?"jose.ferreira.2514@gmail.com":"epd@hospital-exemplo.pt",QUEM=SRV?"responsável pelos dados":"Encarregado de Proteção de Dados",RESP=SRV?"o responsável indicado na política de privacidade, a título individual, durante a fase de teste":"o hospital onde é seguido";
 function seedPriv(){
  const C=(i,f,a)=>({info:{date:i},fotos:{ok:!!f,date:f||null},ia:{ok:!!a,date:a||null}});
  const cons={p1:C("2026-06-10","2026-06-10","2026-11-16"),p2:C("2026-05-04","2026-05-04",null),p3:C("2026-06-20",null,null),
@@ -244,7 +244,7 @@ function ptGate(p){
  return `<div class="card gate"><div class="eyebrow">Antes de começar</div><h2>A sua privacidade</h2>
  <p>Esta app é usada pelo serviço de Dermatologia para o acompanhar entre consultas. Os seus dados de saúde são <b>dados sensíveis</b> e são tratados de acordo com o Regulamento Geral sobre a Proteção de Dados (RGPD).</p>
  <ul class="info">
-  <li><b>Quem trata os seus dados:</b> ${RESP}. Contacto do Encarregado de Proteção de Dados: ${EPD}.</li>
+  <li><b>Quem trata os seus dados:</b> ${RESP}. Contacto do ${QUEM}: ${EPD}.</li>
   <li><b>Para quê:</b> acompanhar a sua doença e a sua medicação. Nunca para publicidade, nem vendidos a terceiros.</li>
   <li><b>Quem os vê:</b> só a equipa clínica que o acompanha. Cada acesso fica registado e pode consultá-lo na app.</li>
   <li><b>Durante quanto tempo:</b> o tempo que a lei exige para o processo clínico.</li>
@@ -269,7 +269,7 @@ function ptPriv(p){
  <div class="card"><h3>Os seus direitos</h3>
   <div class="right"><div style="flex:1"><b>Ver e levar os seus dados</b><div class="small muted">Direito de acesso e de portabilidade (art. 15.º e 20.º).</div></div><button class="btn sm" data-act="myData">Ver os meus dados</button></div>
   <div class="right"><div style="flex:1"><b>Apagar as suas fotografias</b><div class="small muted">${nPh?`Tem ${nPh} fotografia${nPh>1?"s":""} guardada${nPh>1?"s":""}. As pontuações já registadas mantêm-se.`:"Não tem fotografias guardadas."}</div></div><button class="btn sm${nPh?"":" dis"}" data-act="delPh">Apagar fotografias</button></div>
-  <div class="right"><div style="flex:1"><b>Corrigir dados ou apagar a ficha</b><div class="small muted">Direito de retificação e de apagamento (art. 16.º e 17.º). Como o processo clínico tem prazos legais de conservação, o pedido é analisado pelo Encarregado de Proteção de Dados: ${EPD}.</div></div></div>
+  <div class="right"><div style="flex:1"><b>Corrigir dados ou apagar a ficha</b><div class="small muted">Direito de retificação e de apagamento (art. 16.º e 17.º). Como o processo clínico tem prazos legais de conservação, o pedido é analisado pelo ${QUEM}: ${EPD}.</div></div></div>
  </div>
  <div class="card"><h3>Quem acedeu aos seus dados</h3><div class="small muted" style="margin:-6px 0 10px">Cada consulta ou alteração dos seus dados fica registada.</div>${logTable(p.id,true)}</div>`;
 }

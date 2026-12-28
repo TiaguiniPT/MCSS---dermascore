@@ -12,7 +12,7 @@ Cada alteração à app atualiza o CLAUDE.md no mesmo pull request, se mudar a e
   - `index.html`: a página e todo o CSS da app.
   - `app.js`: escalas e cálculo (`SCALES`, `compute`), ecrãs do médico (`viewMedico`) e do doente (`viewDoente`), demonstração (`seed`).
   - `servidor.js`: contas e chamadas ao Supabase. `supabase.js` é a biblioteca oficial, não editar.
-  - `config.js`: endereço e chave pública do Supabase. Vazio, a app abre em demonstração, com dados só no browser.
+  - `config.js`: endereço e chave pública do Supabase. Vazio, a app abre em demonstração, com dados só no browser. Também encaminha o endereço antigo, no GitHub Pages, para a Vercel.
   - `sw.js`: uso sem internet. Um ficheiro novo da app entra na lista `F`, e a versão `C` sobe.
   - `privacidade.html` e `termos.html`: rascunhos, com o que falta a amarelo.
 - `supabase/`: base de dados, testes de acesso e instruções (`LEIA-ME.md`).
@@ -54,4 +54,4 @@ Cada alteração à app atualiza o CLAUDE.md no mesmo pull request, se mudar a e
   - Segundo fator para médicos.
   - Ecrã para partilhar um doente com um colega.
   - Análise de fotografias por IA na versão com contas.
-  - Responsável pelos dados e contacto nos textos legais; revisão por jurista ou encarregado de proteção de dados.
+  - Textos legais: preencher o que está a amarelo (bases legais, prazos, menores, acordos com fornecedores, condições das escalas) e revisão por jurista ou encarregado de proteção de dados. O responsável e o contacto já lá estão, mas só para a fase de teste.
