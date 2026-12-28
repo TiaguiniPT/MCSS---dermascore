@@ -266,7 +266,11 @@ ul.info{padding-left:18px;margin:8px 0 12px}ul.info li{margin:5px 0}
 <main id="app"></main>
 <div class="modal" id="modal"><div class="box" id="mbox"></div></div>
 
+<script src="config.js"></script>
+<script src="servidor.js"></script>
 <script>
+/* Com contas (config.js preenchido) os dados vêm do servidor; sem elas, é a demonstração guardada neste browser. */
+const SRV=window.DermaServidor||null;
 /* ===================== ESCALAS ===================== */
 const AREA_MED=["0%","1–9%","10–29%","30–49%","50–69%","70–89%","90–100%"];
 const AREA_LAY=["Nada","Quase nada (menos de 1/10 da zona)","Um pouco (1/10 a 1/3)","1/3 a metade","Metade a 2/3","2/3 a quase toda","Toda ou quase toda"];
@@ -453,15 +457,15 @@ function logTable(pid,lay){
 }
 function consChips(p){
  if(!DB.cons[p.id])return `<div class="cchips"><span class="small muted">RGPD</span><span class="cchip warn" data-tab="priv">Informação ao doente por confirmar</span></div>`;
- return `<div class="cchips"><span class="small muted">RGPD</span>${[["info","Informado"],["fotos","Fotografias"],["ia","Análise por IA"]].map(([k,l])=>{const ok=has(p.id,k);return `<span class="cchip ${ok?"ok":"no"}" data-tab="priv" title="${ok?"Autorizado":"Não autorizado"}">${ok?"✓":"✕"} ${l}</span>`;}).join("")}</div>`;
+ return `<div class="cchips"><span class="small muted">RGPD</span>${[["info","Informado"],["fotos","Fotografias"],...(SRV?[]:[["ia","Análise por IA"]])].map(([k,l])=>{const ok=has(p.id,k);return `<span class="cchip ${ok?"ok":"no"}" data-tab="priv" title="${ok?"Autorizado":"Não autorizado"}">${ok?"✓":"✕"} ${l}</span>`;}).join("")}</div>`;
 }
 /* Médico: separador Privacidade */
 function tabPriv(p){
  const c=DB.cons[p.id];
  const row=(k,l,d)=>{const x=c&&c[k],ok=has(p.id,k);return `<tr><td><b>${l}</b><div class="small muted">${d}</div></td><td><span class="cchip ${ok?"ok":"no"}">${ok?"Sim":"Não"}</span></td><td class="small muted" style="white-space:nowrap">${ok&&x&&x.date?fmt(x.date):"—"}</td></tr>`;};
  return `<div class="card"><h3>Informação e consentimentos (RGPD)</h3><div class="small muted" style="margin:-6px 0 10px">Só o doente pode dar ou retirar consentimentos, na sua app. Aqui o médico vê o estado atual.</div>
- ${c?`<table><tr><th>Item</th><th>Estado</th><th>Data</th></tr>${row("info","Informação sobre o tratamento dos dados","O doente confirmou que leu a informação (art. 13.º)")}${row("fotos","Envio e registo de fotografias pela app","Consentimento explícito e opcional (art. 9.º, n.º 2, alínea a))")}${row("ia","Análise das fotografias por IA","Consentimento explícito e opcional; as fotografias vão para um serviço externo, sem nome nem números")}</table>`
- :`<div class="alert warn"><span class="ai">!</span><div>O doente ainda não abriu a app nem confirmou a informação sobre os seus dados. As fotografias e a análise por IA ficam desativadas até lá.</div></div>`}</div>
+ ${c?`<table><tr><th>Item</th><th>Estado</th><th>Data</th></tr>${row("info","Informação sobre o tratamento dos dados","O doente confirmou que leu a informação (art. 13.º)")}${row("fotos","Envio e registo de fotografias pela app","Consentimento explícito e opcional (art. 9.º, n.º 2, alínea a))")}${SRV?"":row("ia","Análise das fotografias por IA","Consentimento explícito e opcional; as fotografias vão para um serviço externo, sem nome nem números")}</table>`
+ :`<div class="alert warn"><span class="ai">!</span><div>O doente ainda não abriu a app nem confirmou a informação sobre os seus dados. ${SRV?"As fotografias ficam desativadas":"As fotografias e a análise por IA ficam desativadas"} até lá.</div></div>`}</div>
  <div class="card"><h3>Registo de acessos e operações</h3><div class="small muted" style="margin:-6px 0 10px">Quem consultou ou alterou os dados deste doente, e quando. O doente vê o mesmo registo na sua app.</div>${logTable(p.id,false)}</div>`;
 }
 /* Doente: ecrã de informação inicial (art. 13.º) */
@@ -478,7 +482,7 @@ function ptGate(p){
  <label class="ck"><input type="checkbox" id="g_info"><span><b>Li e compreendi esta informação.</b> (obrigatório)</span></label>
  <div class="small muted" style="margin:14px 0 4px">Autorizações opcionais. Estão desligadas por defeito e pode mudá-las quando quiser:</div>
  <label class="ck"><input type="checkbox" id="g_fotos"><span>Autorizo o envio de fotografias da minha pele pela app.</span></label>
- <label class="ck"><input type="checkbox" id="g_ia"><span>Autorizo que o médico peça a um serviço de inteligência artificial (Claude, da Anthropic) uma análise das minhas fotografias. Não são enviados o meu nome nem os meus números. A IA só sugere uma pontuação: quem decide é sempre o médico.</span></label>
+ ${SRV?"":`<label class="ck"><input type="checkbox" id="g_ia"><span>Autorizo que o médico peça a um serviço de inteligência artificial (Claude, da Anthropic) uma análise das minhas fotografias. Não são enviados o meu nome nem os meus números. A IA só sugere uma pontuação: quem decide é sempre o médico.</span></label>`}
  <div id="g_err" class="small" style="color:var(--sev);margin-top:6px"></div>
  <div class="row" style="margin-top:14px"><button class="btn pri" data-act="gateOk">Continuar</button></div></div>`;
 }
@@ -488,8 +492,8 @@ function ptPriv(p){
  const tg=(k,t,d)=>{const ok=has(p.id,k);return `<div class="cons"><div style="flex:1;min-width:0"><b>${t}</b><div class="small muted">${d}</div><div class="small ${ok?"":"muted"}" style="margin-top:4px;${ok?"color:#1e7e34":""}">${ok?`Autorizado em ${fmt(c[k].date)}`:"Não autorizado"}</div></div><button class="sw${ok?" on":""}" data-cons="${k}" role="switch" aria-checked="${ok}" aria-label="${t}"><i></i></button></div>`;};
  return `<div class="card"><h3>As suas autorizações</h3><div class="small muted" style="margin:-6px 0 6px">Pode autorizar ou retirar a qualquer momento, com um toque. Retirar não afeta o seu acompanhamento.</div>
  ${tg("fotos","Enviar fotografias pela app","As fotografias ficam no seu processo e só a equipa que o acompanha as vê.")}
- ${tg("ia","Análise das fotografias por IA","O médico pode pedir a um serviço de IA (Claude, da Anthropic) uma pontuação sugerida. Só são enviadas as fotografias e o diagnóstico, nunca o seu nome nem os seus números. A decisão é sempre do médico.")}</div>
- ${ptAiCard(p)}
+ ${SRV?"":tg("ia","Análise das fotografias por IA","O médico pode pedir a um serviço de IA (Claude, da Anthropic) uma pontuação sugerida. Só são enviadas as fotografias e o diagnóstico, nunca o seu nome nem os seus números. A decisão é sempre do médico.")}</div>
+ ${SRV?"":ptAiCard(p)}
  <div class="card"><h3>Os seus direitos</h3>
   <div class="right"><div style="flex:1"><b>Ver e levar os seus dados</b><div class="small muted">Direito de acesso e de portabilidade (art. 15.º e 20.º).</div></div><button class="btn sm" data-act="myData">Ver os meus dados</button></div>
   <div class="right"><div style="flex:1"><b>Apagar as suas fotografias</b><div class="small muted">${nPh?`Tem ${nPh} fotografia${nPh>1?"s":""} guardada${nPh>1?"s":""}. As pontuações já registadas mantêm-se.`:"Não tem fotografias guardadas."}</div></div><button class="btn sm${nPh?"":" dis"}" data-act="delPh">Apagar fotografias</button></div>
@@ -695,6 +699,7 @@ const bdg=n=>n?`<span class="bdg">${n}</span>`:"";
 function matches(q){const n=norm(q);if(!n)return DB.patients;return DB.patients.filter(p=>norm(p.nome).includes(n)||p.proc.includes(n)||p.utente.includes(n));}
 function plistItems(){
  const list=matches(UI.q);
+ if(!DB.patients.length)return`<div class="small muted" style="padding:14px 10px">Ainda não tem doentes. Comece por criar a ficha do primeiro.</div>`;
  if(!list.length)return`<div class="small muted" style="padding:14px 10px">Nenhum doente encontrado para “${esc(UI.q)}”.</div>`;
  return list.map(q=>{const l=sorted(q.id),last=l[l.length-1],b=last?band(q.sc,last.total):null,al=alerts(q.id).some(a=>a.t!=="good");
   return `<div class="pt ${q.id===UI.pid?"act":""}" data-pid="${q.id}"><div class="av">${esc(ini(q.nome))}</div><div style="min-width:0;flex:1"><div class="nm">${esc(q.nome)}</div><div class="pid">Nº processo ${q.proc}</div><div class="dx">${q.dx} · ${SCALES[q.sc].nome}${b?` <span class="pill c-${b.cls}" style="font-size:10.5px">${nf(last.total)}</span>`:""}</div></div>${al?'<span class="dot" title="Alerta"></span>':""}</div>`}).join("");
@@ -704,8 +709,9 @@ function viewMedico(){
  const side=`<div class="card plist"><div class="row" style="justify-content:space-between;padding:0 10px 0 0"><h2>Doentes</h2><button class="btn sm pri" data-act="ptNew" style="margin-bottom:12px">+ Novo doente</button></div>
   <div style="padding:0 10px 10px"><input type="search" class="search" id="q" placeholder="Nome, nº processo ou utente" value="${esc(UI.q)}" autocomplete="off"></div>
   <div id="plistItems">${plistItems()}</div>
-  <div style="padding:12px 10px 0;border-top:1px solid var(--line);margin-top:10px"><div class="small muted">Pesquise por nome, nº de processo ou nº de utente. Dados fictícios de demonstração.</div><button class="btn sm" style="margin-top:8px" data-act="reset">Repor dados de demonstração</button></div></div>`;
+  <div style="padding:12px 10px 0;border-top:1px solid var(--line);margin-top:10px"><div class="small muted">Pesquise por nome, nº de processo ou nº de utente.${SRV?"":" Dados fictícios de demonstração."}</div>${SRV?"":`<button class="btn sm" style="margin-top:8px" data-act="reset">Repor dados de demonstração</button>`}</div></div>`;
  let main="";
+ if(!p)return `<div class="layout lay-m ml"><div>${side}</div><div><div class="card done"><h2>${DB.patients.length?"Escolha um doente":"Bem-vindo"}</h2><p class="muted">${DB.patients.length?"A ficha abre aqui.":"Crie a ficha de um doente e dê-lhe um código para ele criar a sua conta."}</p></div></div></div>`;
  if(UI.view==="editor"){
   main=`<div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${UI.ed.reviewId?"Rever autoavaliação":"Nova avaliação"} · ${SCALES[p.sc].nome}</h2><div class="small muted">${esc(p.nome)} · Nº ${p.proc} · ${p.dx} · ${SCALES[p.sc].longo}</div></div>
   <div class="row"><label class="small">Data <input type="date" id="edDate" value="${UI.ed.date}"></label></div></div></div>
@@ -716,7 +722,7 @@ function viewMedico(){
  }else{
   const al=alerts(UI.pid),S=SCALES[p.sc];
   const nPend=DB.ass[p.id].filter(a=>a.status==="pendente").length,nMiss=missed7(p.id).length;
-  main=`<div class="card"><div class="phead"><div class="row" style="gap:16px"><div class="av">${esc(ini(p.nome))}</div><div><h1>${esc(p.nome)}</h1><div class="muted">${p.idade} anos · ${p.dx} · escala <b>${S.nome}</b></div><div class="pid" style="font-size:13px;margin-top:2px">Nº processo ${p.proc} · Nº utente ${fmtUt(p.utente)}</div>${consChips(p)}</div></div>
+  main=`<div class="card"><div class="phead"><div class="row" style="gap:16px"><div class="av">${esc(ini(p.nome))}</div><div><h1>${esc(p.nome)}</h1><div class="muted">${p.idade} anos · ${p.dx} · escala <b>${S.nome}</b></div><div class="pid" style="font-size:13px;margin-top:2px">Nº processo ${p.proc} · Nº utente ${fmtUt(p.utente)}</div>${consChips(p)}${SRV?SRV.conta(p):""}</div></div>
   <div class="row"><button class="btn pri" data-act="new">+ Nova avaliação</button><button class="btn" data-act="fhirAll">Exportar FHIR</button></div></div>
   ${al.map(a=>alertHTML(a,true)).join("")}</div>
   <div class="segc">${[["aval","Avaliações",nPend],["med","Medicação",nMiss],["sug","Sugestões",0],["priv","Privacidade",DB.cons[p.id]?0:1]].map(([k,l,n])=>`<button class="${UI.tab===k?"act":""}" data-tab="${k}">${l}${bdg(n)}</button>`).join("")}</div>
@@ -731,7 +737,7 @@ function tabAval(p){
  return `<div class="card"><h3>Evolução · ${S.nome}</h3>${chart(p.id)}<div class="small muted">Círculo vazio = autoavaliação ainda por validar. Faixas = categorias de gravidade validadas.</div></div>
  ${gallery(p.id,false)}
  <div class="card" style="overflow:auto"><h3>Avaliações</h3><table><tr><th>Data</th><th>Pontuação</th><th>Gravidade</th><th>Origem</th><th>Estado</th><th>Fotos / nota</th><th></th></tr>
- ${[...l].reverse().map(a=>{const b=band(p.sc,a.total);return `<tr><td>${fmt(a.date)}</td><td><b>${nf(a.total)}</b>${a.ai?` <span class="tag aitag" title="Sugestão da IA a partir das fotografias">IA sugeriu ${nf(a.ai.total)}${a.ai.applied?", revista":""}</span>`:""}${Object.keys(a.sub).length?`<div class="small muted">${Object.entries(a.sub).map(([k,v])=>`${k} ${nf(v)}`).join(" · ")}</div>`:""}</td><td><span class="pill c-${b.cls}">${b.label}</span></td><td>${a.origin}</td><td><span class="tag ${a.status==="pendente"?"pend":""}">${a.status}</span></td>
+ ${[...l].reverse().map(a=>{const b=band(p.sc,a.total);return `<tr><td>${fmt(a.date)}</td><td><b>${nf(a.total)}</b>${a.ai?` <span class="tag aitag" title="Sugestão da IA a partir das fotografias">IA sugeriu ${nf(a.ai.total)}${a.ai.applied?", revista":""}</span>`:""}${Object.keys(a.sub).length?`<div class="small muted">${Object.entries(a.sub).map(([k,v])=>`${esc(k)} ${nf(v)}`).join(" · ")}</div>`:""}</td><td><span class="pill c-${b.cls}">${b.label}</span></td><td>${a.origin}</td><td><span class="tag ${a.status==="pendente"?"pend":""}">${a.status}</span></td>
   <td class="thumbs">${a.photos.map((ph,i)=>`<img src="${ph}" data-ph="${a.id}:${i}" alt="foto">`).join("")}${a.note?`<div class="small">“${esc(a.note)}”</div>`:""}</td>
   <td style="white-space:nowrap">${a.status==="pendente"?`<button class="btn sm pri" data-review="${a.id}">Rever</button> `:""}<button class="btn sm" data-fhir="${a.id}">FHIR</button></td></tr>`}).join("")}</table></div>`;
 }
@@ -906,7 +912,7 @@ function aiRows(s){
  return{rows,hidden};
 }
 function aiBox(){
- const e=UI.ed;if(!e||e.lay||!AI_SCALES.includes(e.sc)||!e.photos.length)return"";
+ const e=UI.ed;if(SRV||!e||e.lay||!AI_SCALES.includes(e.sc)||!e.photos.length)return"";
  const A=UI.ai||{},S=SCALES[e.sc];
  const head=`<div class="aihead"><span class="aibadge">IA</span><div><h3 style="margin:0">Análise das fotografias por IA <span class="tag">experimental</span></h3><div class="small muted">A IA sugere uma pontuação ${S.nome} a partir das fotografias. A decisão é sempre do médico.</div></div></div>
   <div class="aiwarn small"><b>Não validada clinicamente.</b> A IA pode errar: ver mal uma lesão, confundir uma cicatriz com uma erosão ou estimar mal o tamanho. Confirme cada zona nas fotografias e não a use como única base de decisão.</div>`;
@@ -983,7 +989,7 @@ function viewDoente(){
  const p=P(UI.patientAs),l=sorted(p.id),T=today();
  const dosesT=dosesRange(p.id,T,T),late=dosesT.filter(x=>x.st==="agora"||x.st==="esquecida");
  const nSug=(DB.sug[p.id]||[]).length;
- let h=`<div class="row" style="justify-content:flex-end;margin-bottom:8px"><label class="small muted">Demonstração: entrar como <select id="asSel" style="width:auto;margin-left:6px">${DB.patients.map(q=>`<option value="${q.id}" ${q.id===p.id?"selected":""}>${esc(q.nome)} (${q.dx})</option>`).join("")}</select></label></div>`;
+ let h=SRV?"":`<div class="row" style="justify-content:flex-end;margin-bottom:8px"><label class="small muted">Demonstração: entrar como <select id="asSel" style="width:auto;margin-left:6px">${DB.patients.map(q=>`<option value="${q.id}" ${q.id===p.id?"selected":""}>${esc(q.nome)} (${q.dx})</option>`).join("")}</select></label></div>`;
  h+=`<div class="hero"><div class="eyebrow">Nº utente ${fmtUt(p.utente)}</div><h1>Olá, ${esc(p.nome.split(" ")[0])}.</h1><p>Aqui pode acompanhar a sua medicação, avaliar a sua pele e falar com o seu médico.</p>
  <div class="kv"><div><div class="small muted">A sua doença</div><b>${p.dx}</b></div><div><div class="small muted">Tomas de hoje</div><b>${dosesT.filter(x=>x.st==="tomada").length} de ${dosesT.length}</b></div><div><div class="small muted">Estado na última avaliação</div>${l.length?`<span class="pill c-${band(p.sc,l[l.length-1].total).cls}">${band(p.sc,l[l.length-1].total).label}</span>`:"—"}</div></div></div>`;
  if(!DB.cons[p.id])return h+ptGate(p);
@@ -1029,10 +1035,10 @@ function viewEscalas(){
  <tr><td><b>Inteligência artificial</b><div class="small muted">art. 13.º, 22.º, 25.º e 35.º</div></td><td class="small">A IA nunca decide: só sugere, e a sugestão só entra no formulário se o médico a aplicar e rever (intervenção humana, art. 22.º). O doente é informado do que a IA faz, de quem a presta e do que é enviado, e vê no separador Privacidade em que avaliações foi usada. Antes de cada envio, o médico confirma que as fotografias não identificam o doente. O envio, o resultado e a decisão do médico ficam no registo.</td></tr>
  <tr><td><b>Responsabilidade e segurança</b><div class="small muted">art. 5.º, n.º 2, 30.º e 32.º</div></td><td class="small">Cada consulta, alteração, exportação ou envio para a IA fica num registo de acessos que o médico e o doente podem ver.</td></tr></table>
  <p class="small muted" style="margin-top:10px">Numa versão real seriam também necessários: autenticação forte e perfis de acesso, cifragem dos dados, uma avaliação de impacto sobre a proteção de dados (art. 35.º), um contrato com o fornecedor de IA como subcontratante (art. 28.º) e garantias para transferências para fora da UE (art. 44.º e seguintes), cumprindo também a Lei n.º 58/2019. Para a IA, a avaliação de impacto é obrigatória (dados de saúde tratados com tecnologia nova), o contrato com o fornecedor tem de proibir guardar as fotografias e usá-las para treino, e o Regulamento Europeu da IA (Regulamento (UE) 2024/1689) classifica a IA de apoio ao diagnóstico como de risco elevado.</p></div>
- <div class="card"><h2>Análise das fotografias por IA (experimental)</h2><p>Na revisão de uma autoavaliação, ou numa nova avaliação com fotografias, o médico pode pedir ao Claude uma <b>pontuação sugerida</b> (PDAI, PASI, EASI, SALT ou IHS4). A IA recebe as fotografias e os critérios oficiais da escala e devolve um valor por zona, com uma justificação curta e as zonas que não consegue ver.</p>
+ ${SRV?"":`<div class="card"><h2>Análise das fotografias por IA (experimental)</h2><p>Na revisão de uma autoavaliação, ou numa nova avaliação com fotografias, o médico pode pedir ao Claude uma <b>pontuação sugerida</b> (PDAI, PASI, EASI, SALT ou IHS4). A IA recebe as fotografias e os critérios oficiais da escala e devolve um valor por zona, com uma justificação curta e as zonas que não consegue ver.</p>
  <ul><li>A sugestão só entra no formulário se o médico carregar em <b>Aplicar</b>, e pode ser desfeita.</li><li>As zonas que não aparecem nas fotografias não são alteradas.</li><li>A avaliação guardada regista o valor sugerido pela IA, para comparar mais tarde com a decisão do médico.</li></ul>
- <p class="small muted">Não é um modelo validado para dermatologia: as fotografias não têm régua e só mostram parte do corpo. Usar com doentes reais exigiria validação clínica, consentimento e cumprimento do RGPD.</p></div>
- ${aiPerf()}
+ <p class="small muted">Não é um modelo validado para dermatologia: as fotografias não têm régua e só mostram parte do corpo. Usar com doentes reais exigiria validação clínica, consentimento e cumprimento do RGPD.</p></div>`}
+ ${SRV?"":aiPerf()}
  <div class="card"><h2>Interoperabilidade</h2><p>Cada avaliação pode ser exportada como recurso <b>HL7 FHIR R4 Observation</b>: pontuação total, subtotais em <code>component</code>, categoria em <code>interpretation</code> e estado <code>preliminary</code> (autoavaliação) ou <code>final</code> (validada). As fotografias seguem como recursos <b>Media</b>, ligados à avaliação por <code>derivedFrom</code>. O mapeamento para códigos LOINC/SNOMED CT fica como trabalho futuro.</p></div>
  <div class="alert warn"><span class="ai">!</span>Protótipo académico com dados fictícios. Não é um dispositivo médico certificado e não substitui a avaliação clínica.</div>`;
 }
@@ -1066,10 +1072,10 @@ function render(){
  const pi=document.getElementById("photoIn");if(pi)pi.onchange=ev=>readPhotos(ev.target.files);
  const as=document.getElementById("asSel");if(as)as.onchange=ev=>{UI.patientAs=ev.target.value;UI.sent=false;UI.ed=null;UI.ptab="hoje";render();};
  const q=document.getElementById("q");if(q){q.oninput=ev=>{UI.q=ev.target.value;document.getElementById("plistItems").innerHTML=plistItems();};
-  q.onkeydown=ev=>{if(ev.key==="Enter"){const m=matches(UI.q);if(m.length===1){if(UI.pid!==m[0].id){UI.tab="aval";logEv(m[0].id,WHO_DOC,"Consultou a ficha clínica");save();}UI.pid=m[0].id;UI.mlist=false;UI.view="list";UI.ed=null;render();}}};}
+  q.onkeydown=ev=>{if(ev.key==="Enter"){const m=matches(UI.q);if(m.length===1){if(SRV){SRV.abrir(m[0].id);return;}if(UI.pid!==m[0].id){UI.tab="aval";logEv(m[0].id,WHO_DOC,"Consultou a ficha clínica");save();}UI.pid=m[0].id;UI.mlist=false;UI.view="list";UI.ed=null;render();}}};}
 }
 /* Doente: envia a autoavaliação ao médico */
-function sendSelf(){const e2=UI.ed,r=compute(e2.sc,e2.detail);logEv(e2.pid,WHO_PT,`Enviou uma autoavaliação${e2.photos.length?` com ${e2.photos.length} fotografia${e2.photos.length>1?"s":""}`:""}`);DB.ass[e2.pid].push({id:Math.random().toString(36).slice(2),date:today(),total:r.total,sub:r.sub,origin:"Doente",status:"pendente",detail:e2.detail,photos:e2.photos,note:e2.note});save();UI.sent=true;UI.ed=null;render();window.scrollTo(0,0);}
+function sendSelf(){if(SRV){SRV.enviar(UI.ed);return;}const e2=UI.ed,r=compute(e2.sc,e2.detail);logEv(e2.pid,WHO_PT,`Enviou uma autoavaliação${e2.photos.length?` com ${e2.photos.length} fotografia${e2.photos.length>1?"s":""}`:""}`);DB.ass[e2.pid].push({id:Math.random().toString(36).slice(2),date:today(),total:r.total,sub:r.sub,origin:"Doente",status:"pendente",detail:e2.detail,photos:e2.photos,note:e2.note});save();UI.sent=true;UI.ed=null;render();window.scrollTo(0,0);}
 function rerenderEditor(){const el=document.getElementById("editor");if(el)el.innerHTML=editorHTML();}
 function readPhotos(files){
  keepNote();UI.ed.phErr="";const fs=[...files];let left=fs.length;if(!left)return;
@@ -1102,21 +1108,24 @@ document.getElementById("modal").onclick=e=>{
   if(t.dataset.lbi!==undefined){const k=+t.dataset.lbi;if(LB.c!==null&&k===LB.c)return;LB.i=k;lbRender();return;}
   if(t.dataset.lbcmp!==undefined){if(LB.c!==null)LB.c=null;else{LB.c=LB.i===0?0:0;if(LB.i===0)LB.i=n-1;}lbRender();return;}}
  const g=id=>document.getElementById(id).value;
- if(t.dataset.act==="medSave"){if(g("f_nome").trim()&&g("f_dose").trim())logEv(UI.pid,WHO_DOC,`${t.dataset.id?"Alterou":"Adicionou"} ${g("f_nome").trim()} ${g("f_dose").trim()} na medicação`);
+ if(t.dataset.act==="medSave"){if(!SRV&&g("f_nome").trim()&&g("f_dose").trim())logEv(UI.pid,WHO_DOC,`${t.dataset.id?"Alterou":"Adicionou"} ${g("f_nome").trim()} ${g("f_dose").trim()} na medicação`);
   const m={nome:g("f_nome").trim(),dose:g("f_dose").trim(),via:g("f_via"),freq:g("f_freq"),hora:g("f_hora")||"08:00",dia:+g("f_dia"),inicio:g("f_ini")||today(),fim:g("f_fim")||null,desc:g("f_desc").trim()};
   if(!m.nome||!m.dose){document.getElementById("f_err").textContent="Preencha o nome e a dose.";return;}
   if(m.fim&&m.fim<m.inicio){document.getElementById("f_err").textContent="A data de fim é anterior ao início.";return;}
+  if(SRV){SRV.medicamento(t.dataset.id,m);return;}
   const l=DB.meds[UI.pid]=DB.meds[UI.pid]||[];
   if(t.dataset.id){Object.assign(l.find(x=>x.id===t.dataset.id),m);}else{const nm={id:uid(),ativo:true,...m};l.push(nm);DB.tomas[nm.id]=[];}
   save();closeModal();render();}
  if(t.dataset.act==="sendZero"){closeModal();sendSelf();return;}
- if(t.dataset.act==="delPhOk"){const p=P(UI.patientAs);let n=0;DB.ass[p.id].forEach(a=>{n+=a.photos.length;a.photos=[];});logEv(p.id,WHO_PT,`Apagou as suas fotografias (${n})`);save();closeModal();render();toast("Fotografias apagadas.");return;}
+ if(t.dataset.act==="desligarOk"){SRV.desligarOk();return;}
+ if(t.dataset.act==="delPhOk"){if(SRV){SRV.apagarFotos();return;}const p=P(UI.patientAs);let n=0;DB.ass[p.id].forEach(a=>{n+=a.photos.length;a.photos=[];});logEv(p.id,WHO_PT,`Apagou as suas fotografias (${n})`);save();closeModal();render();toast("Fotografias apagadas.");return;}
  if(t.dataset.act==="ptSave"){
   const nome=g("n_nome").trim().replace(/\s+/g," "),nasc=g("n_nasc"),dx=g("n_dx"),proc=g("n_proc").replace(/\D/g,""),ut=g("n_ut").replace(/\D/g,""),err=m=>document.getElementById("n_err").textContent=m;
   if(nome.split(" ").length<2)return err("Indique o nome completo (nome e apelido).");
   if(!nasc||nasc>today())return err("Indique uma data de nascimento válida.");
   if(proc.length!==7)return err("O nº de processo tem de ter 7 dígitos.");
   if(ut.length!==9)return err("O nº de utente tem de ter 9 dígitos.");
+  if(SRV){err("");SRV.criarDoente({nome,nasc,dx,proc,utente:ut},err);return;}
   if(DB.patients.some(x=>x.proc===proc))return err("Já existe um doente com este nº de processo.");
   if(DB.patients.some(x=>x.utente===ut))return err("Já existe um doente com este nº de utente.");
   const id="p"+uid();DB.patients.push({id,nome,idade:ageFrom(nasc),nasc,dx,sc:DX.find(x=>x[0]===dx)[1],proc,utente:ut});
@@ -1131,17 +1140,17 @@ document.getElementById("app").addEventListener("click",e=>{
  if(t.dataset.phed!==undefined){keepNote();openLB(UI.ed.photos.map(src=>({src})),+t.dataset.phed);return;}
  if(t.dataset.tab){UI.tab=t.dataset.tab;render();return;}
  if(t.dataset.ptab){UI.ptab=t.dataset.ptab;if(t.dataset.ptab!=="aval")UI.sent=false;render();return;}
- if(t.dataset.take){const[mid,k]=t.dataset.take.split("|");(DB.tomas[mid]=DB.tomas[mid]||[]).push(k);save();render();return;}
+ if(t.dataset.take){const[mid,k]=t.dataset.take.split("|");if(SRV){SRV.toma(mid,k);return;}(DB.tomas[mid]=DB.tomas[mid]||[]).push(k);save();render();return;}
  if(t.dataset.medit){medForm(DB.meds[UI.pid].find(m=>m.id===t.dataset.medit));return;}
- if(t.dataset.moff){const m=DB.meds[UI.pid].find(m=>m.id===t.dataset.moff);m.ativo=m.ativo===false;logEv(UI.pid,WHO_DOC,`${m.ativo?"Retomou":"Suspendeu"} ${m.nome} ${m.dose}`);save();render();return;}
- if(t.dataset.cons){const k=t.dataset.cons;setCons(UI.patientAs,k,!has(UI.patientAs,k));render();return;}
- if(t.dataset.sdel){DB.sug[UI.pid]=DB.sug[UI.pid].filter(x=>x.id!==t.dataset.sdel);save();render();return;}
- if(t.dataset.pid){UI.mlist=false;if(UI.pid!==t.dataset.pid){UI.tab="aval";logEv(t.dataset.pid,WHO_DOC,"Consultou a ficha clínica");save();}UI.pid=t.dataset.pid;UI.view="list";UI.ed=null;render();return;}
+ if(t.dataset.moff){const m=DB.meds[UI.pid].find(m=>m.id===t.dataset.moff);if(SRV){SRV.suspender(m);return;}m.ativo=m.ativo===false;logEv(UI.pid,WHO_DOC,`${m.ativo?"Retomou":"Suspendeu"} ${m.nome} ${m.dose}`);save();render();return;}
+ if(t.dataset.cons){const k=t.dataset.cons;if(SRV){SRV.fotosOk(!has(UI.patientAs,"fotos"));return;}setCons(UI.patientAs,k,!has(UI.patientAs,k));render();return;}
+ if(t.dataset.sdel){if(SRV){SRV.removerSugestao(t.dataset.sdel);return;}DB.sug[UI.pid]=DB.sug[UI.pid].filter(x=>x.id!==t.dataset.sdel);save();render();return;}
+ if(t.dataset.pid){if(SRV){SRV.abrir(t.dataset.pid);return;}UI.mlist=false;if(UI.pid!==t.dataset.pid){UI.tab="aval";logEv(t.dataset.pid,WHO_DOC,"Consultou a ficha clínica");save();}UI.pid=t.dataset.pid;UI.view="list";UI.ed=null;render();return;}
  if(t.dataset.path!==undefined){keepNote();setPath(UI.ed.detail,t.dataset.path,+t.dataset.val);rerenderEditor();return;}
  if(t.dataset.shape){const m=UI.ed.sc==="PDAI"?SHAPE_PDAI:SHAPE_REG;UI.ed.sel=m[t.dataset.shape];rerenderEditor();return;}
  if(t.dataset.salt){UI.ed.sel=t.dataset.salt;rerenderEditor();return;}
  if(t.dataset.cnt){const k=t.dataset.cnt;UI.ed.detail[k]=Math.max(0,UI.ed.detail[k]+ +t.dataset.d);rerenderEditor();return;}
- if(t.dataset.fhir){const a=DB.ass[UI.pid].find(x=>x.id===t.dataset.fhir);logEv(UI.pid,WHO_DOC,`Exportou a avaliação de ${fmt(a.date)} em HL7 FHIR`);save();showFHIR(fhir(UI.pid,a));return;}
+ if(t.dataset.fhir){const a=DB.ass[UI.pid].find(x=>x.id===t.dataset.fhir);if(SRV){SRV.exportar(UI.pid,a.id,()=>showFHIR(fhir(UI.pid,a)));return;}logEv(UI.pid,WHO_DOC,`Exportou a avaliação de ${fmt(a.date)} em HL7 FHIR`);save();showFHIR(fhir(UI.pid,a));return;}
  if(t.dataset.ph){const[id,i]=t.dataset.ph.split(":");const a=DB.ass[UI.pid].find(x=>x.id===id),L=photoList(UI.pid);openLB(L,Math.max(0,L.findIndex(x=>x.src===a.photos[i]&&x.date===a.date)));return;}
  if(t.dataset.review){const a=DB.ass[UI.pid].find(x=>x.id===t.dataset.review);const p=P(UI.pid);
   if(!a.detail){a.status="validada";save();render();return;}
@@ -1150,7 +1159,9 @@ document.getElementById("app").addEventListener("click",e=>{
  if(act==="new"){const p=P(UI.pid);UI.ed={pid:p.id,sc:p.sc,detail:emptyDetail(p.sc),lay:false,photos:[],note:"",date:today()};UI.ai=null;UI.view="editor";render();window.scrollTo(0,0);}
  if(act==="mList"){UI.mlist=true;render();window.scrollTo(0,0);return;}
  if(act==="cancel"){if(UI.ai&&UI.ai.ctl)UI.ai.ctl.abort();UI.ai=null;UI.view="list";UI.ed=null;render();window.scrollTo(0,0);}
- if(act==="saveMed"){keepNote();const e2=UI.ed,r=compute(e2.sc,e2.detail),aiRec=UI.ai&&UI.ai.status==="done"?{total:UI.ai.res.total,applied:!!UI.ai.applied}:undefined;
+ if(act==="convidar"){SRV.convidar(P(UI.pid));return;}
+ if(act==="desligar"){SRV.desligar(P(UI.pid));return;}
+ if(act==="saveMed"){keepNote();if(SRV){UI.ed.reviewId?SRV.validar(UI.ed):SRV.enviar(UI.ed);return;}const e2=UI.ed,r=compute(e2.sc,e2.detail),aiRec=UI.ai&&UI.ai.status==="done"?{total:UI.ai.res.total,applied:!!UI.ai.applied}:undefined;
   logEv(e2.pid,WHO_DOC,e2.reviewId?`Validou a autoavaliação (${SCALES[e2.sc].nome} ${nf(r.total)})`:`Registou avaliação ${SCALES[e2.sc].nome} (${nf(r.total)})${e2.photos.length?` com ${e2.photos.length} fotografia${e2.photos.length>1?"s":""}`:""}`);
   if(e2.reviewId){const a=DB.ass[e2.pid].find(x=>x.id===e2.reviewId);Object.assign(a,{total:r.total,sub:r.sub,detail:e2.detail,status:"validada",origin:"Doente (validada pelo médico)",note:e2.note,photos:e2.photos,date:e2.date});if(aiRec)a.ai=aiRec;}
   else DB.ass[e2.pid].push({id:Math.random().toString(36).slice(2),date:e2.date,total:r.total,sub:r.sub,origin:"Médico",status:"validada",detail:e2.detail,photos:e2.photos,note:e2.note,ai:aiRec});
@@ -1161,19 +1172,22 @@ document.getElementById("app").addEventListener("click",e=>{
   if(UI.ed.sc!=="UAS7"&&compute(UI.ed.sc,UI.ed.detail).total===0){openModal(`<h2>Não tem nenhuma lesão?</h2><p>A sua avaliação dá <b>0 pontos</b>, ou seja, pele sem sinais da doença. Se tem lesões, volte atrás e confirme que preencheu cada zona afetada por completo.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Voltar e preencher</button><button class="btn pri" data-act="sendZero">Não tenho lesões, enviar</button></div>`);return;}
   sendSelf();}
  if(act==="again"){UI.sent=false;UI.ed=null;render();}
- if(act==="fhirAll"){const p=P(UI.pid);logEv(p.id,WHO_DOC,"Exportou a ficha completa em HL7 FHIR");save();showFHIR({resourceType:"Bundle",type:"collection",entry:[{resource:{resourceType:"Patient",id:p.id,identifier:[{type:{text:"Nº processo"},value:p.proc},{type:{text:"Nº utente SNS"},value:p.utente}],name:[{text:p.nome}]}},...sorted(p.id).map(a=>({resource:fhir(p.id,a)})),...sorted(p.id).flatMap(a=>a.photos.map((src,j)=>({resource:{resourceType:"Media",id:`${a.id}-f${j+1}`,status:"completed",type:{text:"Fotografia clínica"},subject:{reference:`Patient/${p.id}`},createdDateTime:a.date,content:{contentType:"image/jpeg",size:Math.round((src.length-src.indexOf(",")-1)*3/4),title:`Fotografia ${j+1} da avaliação de ${fmt(a.date)} (imagem enviada à parte)`}}}))),...(DB.meds[p.id]||[]).map(m=>({resource:{resourceType:"MedicationStatement",id:m.id,status:m.ativo===false?"on-hold":"active",medicationCodeableConcept:{text:`${m.nome} ${m.dose}`},subject:{reference:`Patient/${p.id}`},effectivePeriod:{start:m.inicio,end:m.fim||undefined},dosage:[{text:posologia(m),route:{text:m.via},patientInstruction:m.desc}]}}))]});}
+ if(act==="fhirAll"){const p=P(UI.pid),bundle=()=>showFHIR({resourceType:"Bundle",type:"collection",entry:[{resource:{resourceType:"Patient",id:p.id,identifier:[{type:{text:"Nº processo"},value:p.proc},{type:{text:"Nº utente SNS"},value:p.utente}],name:[{text:p.nome}]}},...sorted(p.id).map(a=>({resource:fhir(p.id,a)})),...sorted(p.id).flatMap(a=>a.photos.map((src,j)=>({resource:{resourceType:"Media",id:`${a.id}-f${j+1}`,status:"completed",type:{text:"Fotografia clínica"},subject:{reference:`Patient/${p.id}`},createdDateTime:a.date,content:{contentType:"image/jpeg",size:Math.round((src.length-src.indexOf(",")-1)*3/4),title:`Fotografia ${j+1} da avaliação de ${fmt(a.date)} (imagem enviada à parte)`}}}))),...(DB.meds[p.id]||[]).map(m=>({resource:{resourceType:"MedicationStatement",id:m.id,status:m.ativo===false?"on-hold":"active",medicationCodeableConcept:{text:`${m.nome} ${m.dose}`},subject:{reference:`Patient/${p.id}`},effectivePeriod:{start:m.inicio,end:m.fim||undefined},dosage:[{text:posologia(m),route:{text:m.via},patientInstruction:m.desc}]}}))]});
+  if(SRV){SRV.exportar(p.id,null,bundle);return;}
+  logEv(p.id,WHO_DOC,"Exportou a ficha completa em HL7 FHIR");save();bundle();}
  if(act==="reset"){DB=seed();save();UI.pid="p1";UI.view="list";UI.ed=null;UI.tab="aval";UI.q="";render();}
  if(act==="medNew")medForm(null);
  if(act==="ptNew")ptForm();
- if(act==="gateOk"){const g=id=>document.getElementById(id).checked,info=g("g_info"),f=g("g_fotos"),ia=g("g_ia"),p=P(UI.patientAs);
+ if(act==="gateOk"){const g=id=>{const x=document.getElementById(id);return !!x&&x.checked;},info=g("g_info"),f=g("g_fotos"),ia=g("g_ia"),p=P(UI.patientAs);
   if(!info){document.getElementById("g_err").textContent="Para continuar, confirme que leu a informação.";return;}
   if(ia&&!f){document.getElementById("g_err").textContent="A análise por IA usa as fotografias: para a autorizar, autorize também o envio de fotografias.";return;}
+  if(SRV){SRV.confirmar(f);return;}
   DB.cons[p.id]={info:{date:today()},fotos:{ok:f,date:f?today():null},ia:{ok:ia,date:ia?today():null}};
   logEv(p.id,WHO_PT,"Confirmou a informação sobre os seus dados"+(f?" e autorizou o envio de fotografias":"")+(ia?" e a análise por IA":""));save();UI.ptab="hoje";render();window.scrollTo(0,0);}
- if(act==="myData"){const p=P(UI.patientAs);logEv(p.id,WHO_PT,"Consultou e exportou os seus dados");save();showMyData(p);}
+ if(act==="myData"){const p=P(UI.patientAs);if(SRV){SRV.exportar(p.id,null,()=>showMyData(p));return;}logEv(p.id,WHO_PT,"Consultou e exportou os seus dados");save();showMyData(p);}
  if(act==="delPh"){const p=P(UI.patientAs),n=DB.ass[p.id].reduce((k,a)=>k+a.photos.length,0);if(!n)return;
   openModal(`<h2>Apagar as suas fotografias?</h2><p>Vai apagar ${n} fotografia${n>1?"s":""}. As pontuações das avaliações mantêm-se. Esta ação não pode ser desfeita.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Cancelar</button><button class="btn pri" style="background:var(--sev)" data-act="delPhOk">Apagar fotografias</button></div>`);}
- if(act==="sugAdd"){const txt=document.getElementById("sugTxt").value.trim();if(!txt){document.getElementById("sugTxt").focus();return;}logEv(UI.pid,WHO_DOC,"Adicionou uma recomendação");(DB.sug[UI.pid]=DB.sug[UI.pid]||[]).push({id:uid(),date:today(),cat:document.getElementById("sugCat").value,txt});save();render();}
+ if(act==="sugAdd"){const txt=document.getElementById("sugTxt").value.trim();if(!txt){document.getElementById("sugTxt").focus();return;}if(SRV){SRV.sugestao(document.getElementById("sugCat").value,txt);return;}logEv(UI.pid,WHO_DOC,"Adicionou uma recomendação");(DB.sug[UI.pid]=DB.sug[UI.pid]||[]).push({id:uid(),date:today(),cat:document.getElementById("sugCat").value,txt});save();render();}
 });
 document.getElementById("app").addEventListener("change",e=>{
  const t=e.target;
@@ -1185,8 +1199,7 @@ document.getElementById("app").addEventListener("input",e=>{
  const t=e.target;if(t.dataset.range){setPath(UI.ed.detail,t.dataset.range,+t.value);const k=t.dataset.range.split(".")[1];const pv=document.getElementById("pv-"+k);if(pv)pv.textContent=t.value+"%";}
 });
 document.getElementById("app").addEventListener("change",e=>{const t=e.target;if(t.dataset.range){UI.ed.sel=t.dataset.range.split(".")[1];rerenderEditor();}});
-load();
-render();
+if(SRV)SRV.start();else{load();render();}
 </script>
 </body>
 </html>
