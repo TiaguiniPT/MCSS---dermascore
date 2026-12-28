@@ -224,7 +224,7 @@ function logEv(pid,who,what){(DB.log[pid]=DB.log[pid]||[]).push({ts:nowTs(),who,
 function logTable(pid,lay){
  const L=[...(DB.log[pid]||[])].reverse();
  if(!L.length)return `<p class="muted small" style="margin:0">Sem registos.</p>`;
- return `<div style="overflow:auto"><table><tr><th>Data e hora</th><th>Quem</th><th>O quê</th></tr>${L.slice(0,40).map(x=>`<tr><td class="small" style="white-space:nowrap">${fmt(x.ts.slice(0,10))} · ${x.ts.slice(11)}</td><td class="small">${esc(lay&&x.who===WHO_PT?"Você":x.who)}</td><td class="small">${esc(x.what)}</td></tr>`).join("")}</table></div>${L.length>40?`<p class="small muted">A mostrar os 40 registos mais recentes de ${L.length}.</p>`:""}`;
+ return `<div style="overflow:auto"><table><tr><th>Data e hora</th><th>Quem</th><th>O quê</th></tr>${L.slice(0,40).map(x=>`<tr><td class="small">${fmt(x.ts.slice(0,10))} · ${x.ts.slice(11)}</td><td class="small">${esc(lay&&x.who===WHO_PT?"Você":x.who)}</td><td class="small">${esc(x.what)}</td></tr>`).join("")}</table></div>${L.length>40?`<p class="small muted">A mostrar os 40 registos mais recentes de ${L.length}.</p>`:""}`;
 }
 function consChips(p){
  if(!DB.cons[p.id])return `<div class="cchips"><span class="small muted">RGPD</span><span class="cchip warn" data-tab="priv">Informação ao doente por confirmar</span></div>`;
@@ -525,14 +525,21 @@ function viewMedico(){
  return `<div class="layout lay-m ${UI.mlist&&UI.view!=="editor"?"ml":"md"}"><div>${side}</div><div>${UI.view==="editor"?"":back}${main}</div></div>`;
 }
 function tabAval(p){
- const l=sorted(p.id),S=SCALES[p.sc];
+ const l=sorted(p.id),S=SCALES[p.sc],rev=[...l].reverse(),pend=rev.filter(a=>a.status==="pendente"),hist=rev.filter(a=>a.status!=="pendente");
  if(!l.length)return `<div class="card done"><h2>Ainda sem avaliações</h2><p class="muted" style="max-width:520px;margin:0 auto 18px">Faça a primeira avaliação ${S.nome} para começar a acompanhar a evolução deste doente. A medicação e as sugestões já podem ser usadas nos outros separadores.</p><button class="btn pri" data-act="new">+ Primeira avaliação</button></div>`;
  return `<div class="card"><h3>Evolução · ${S.nome}</h3>${chart(p.id)}<div class="small muted">Círculo vazio = autoavaliação ainda por validar. Faixas = categorias de gravidade validadas.${l.some(partial)?" ≈ e linha tracejada = estimativa de uma semana incompleta; semanas com menos de 4 dias não têm pontuação.":""}</div></div>
- ${gallery(p.id,false)}
- <div class="card" style="overflow:auto"><h3>Avaliações</h3><table class="stk avt"><tr><th>Data</th><th>Pontuação</th><th>Gravidade</th><th>Origem</th><th>Estado</th><th>Fotos / nota</th><th></th></tr>
- ${[...l].reverse().map(a=>{const b=aBand(p.sc,a);return `<tr><td class="dt">${fmt(a.date)}</td><td><b class="sc">${scTxt(a)}</b>${daysTag(a)}${weekStrip(a)}${a.ai?` <span class="tag aitag" title="Sugestão da IA a partir das fotografias">IA sugeriu ${nf(a.ai.total)}${a.ai.applied?", revista":""}</span>`:""}${Object.keys(a.sub).length?`<div class="small muted">${Object.entries(a.sub).map(([k,v])=>`${esc(k)} ${nf(v)}`).join(" · ")}</div>`:""}</td><td><span class="pill c-${b.cls}">${b.label}</span></td><td data-l="Origem">${a.origin}</td><td data-l="Estado"><span class="tag ${a.status==="pendente"?"pend":""}">${a.status}</span></td>
-  <td class="thumbs">${a.photos.map((ph,i)=>`<img src="${ph}" data-ph="${a.id}:${i}" alt="foto">`).join("")}${a.note?`<div class="small">“${esc(a.note)}”</div>`:""}</td>
-  <td style="white-space:nowrap">${a.status==="pendente"?`<button class="btn sm pri" data-review="${a.id}">Rever</button> `:""}<button class="btn sm" data-fhir="${a.id}">FHIR</button></td></tr>`}).join("")}</table></div>`;
+ ${pend.length?`<div class="card"><h3>Por validar <span class="bdg">${pend.length}</span></h3><div class="small muted">Enviadas pelo doente. Reveja e confirme a pontuação.</div>${pend.map(a=>avItem(p,a)).join("")}</div>`:""}
+ ${hist.length?`<div class="card"><h3>Histórico de avaliações</h3><div class="small muted">Da mais recente para a mais antiga. Carregue numa linha para ver os pormenores.</div>${hist.map(a=>avItem(p,a)).join("")}</div>`:""}
+ ${gallery(p.id,false)}`;
+}
+/* Uma avaliação: linha com o essencial, que abre para mostrar os pormenores */
+const AVO={};
+function avItem(p,a){
+ const b=aBand(p.sc,a),S=SCALES[p.sc],pe=a.status==="pendente",sl=scored(p.id),k=sl.indexOf(a),q=k>0?sl[k-1]:null,d=q?r1(a.total-q.total):null,subs=Object.entries(a.sub);
+ return `<details class="avi" data-av="${a.id}" ${(a.id in AVO?AVO[a.id]:pe)?"open":""}><summary><span class="avs c-${b.cls}">${scTxt(a)}</span><span class="avm"><b>${fmt(a.date)}</b><span class="small muted">${a.origin}</span></span><span class="avg"><span class="pill c-${b.cls}">${b.label}</span>${daysTag(a)}</span><span class="avd small muted">${d===null?"":d===0?"Igual à anterior":`${d>0?"▲ Subiu":"▼ Desceu"} ${nf(Math.abs(d))}`}</span><svg class="avc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+ <div class="avb">${subs.length?`<dl>${subs.map(([n,v])=>`<div><dt>${esc(n)}</dt><dd>${nf(v)}</dd></div>`).join("")}</dl>`:""}${weekStrip(a)}${a.ai?`<div><span class="tag aitag" title="Sugestão da IA a partir das fotografias">IA sugeriu ${nf(a.ai.total)}${a.ai.applied?", revista":""}</span></div>`:""}
+ ${a.note?`<p class="avn">“${esc(a.note)}”</p>`:""}${a.photos.length?`<div class="thumbs">${a.photos.map((ph,i)=>`<img src="${ph}" data-ph="${a.id}:${i}" alt="Fotografia ${i+1} de ${fmt(a.date)}">`).join("")}</div>`:""}
+ <div class="row">${pe?`<button class="btn pri" data-review="${a.id}">Rever e validar</button>`:""}<button class="btn${pe?"":" sm"}" data-fhir="${a.id}">Exportar FHIR</button></div></div></details>`;
 }
 function medRow(m,doctor){
  const ad=adesao(m),off=m.ativo===false;
@@ -816,7 +823,7 @@ function viewDoente(){
 
 function viewEscalas(){
  return `<div class="card"><h1>Escalas incluídas</h1><p class="muted">Cada doença usa a escala validada de referência. As categorias de gravidade vêm da literatura indicada. A pontuação é calculada automaticamente a partir das respostas.</p>
- <div style="overflow:auto"><table class="stk"><tr><th>Doença</th><th>Escala</th><th>O que mede</th><th>Intervalo</th><th>Categorias</th><th>Fonte</th></tr>
+ <div style="overflow:auto"><table class="stk esc"><tr><th>Doença</th><th>Escala</th><th>O que mede</th><th>Intervalo</th><th>Categorias</th><th>Fonte</th></tr>
  ${Object.entries(SCALES).map(([k,S])=>{const cats=S.bands.map(([lim,lab,cls],i)=>`<div style="margin:2px 0"><span class="pill c-${cls}">${lab}</span> <span style="white-space:nowrap">${S.txt[i]}</span></div>`).join("");
   return `<tr><td><b>${S.doenca}</b></td><td><b>${S.nome}</b><div class="small muted">${S.longo}</div></td><td class="small" data-l="O que mede">${S.mede}</td><td data-l="Intervalo">${S.max?`0–${S.max}`:"0+"}</td><td class="small" data-l="Categorias">${cats}</td><td class="small muted" data-l="Fonte">${S.fonte}</td></tr>`}).join("")}</table></div>
  <p class="small muted">Nota: no UAS7, um dia por preencher nunca conta como 0. Com 4 a 6 dias, a app mostra uma estimativa (média dos dias preenchidos × 7), sempre assinalada com ≈; com menos de 4 dias não há pontuação. É a regra usada em ensaios clínicos (NCT02392624, NCT04210843).</p>
@@ -932,6 +939,7 @@ document.getElementById("modal").onclick=e=>{
   DB.ass[id]=[];DB.meds[id]=[];DB.sug[id]=[];DB.log[id]=[];logEv(id,WHO_DOC,"Criou a ficha do doente");
   save();closeModal();UI.pid=id;UI.mlist=false;UI.tab="aval";UI.view="list";UI.ed=null;UI.q="";render();window.scrollTo(0,0);}
 };
+document.getElementById("app").addEventListener("toggle",e=>{const k=e.target.dataset.av;if(k)AVO[k]=e.target.open;},true);
 document.getElementById("app").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.getAttribute("role")==="button"){e.preventDefault();e.target.click();}});
 document.getElementById("app").addEventListener("click",e=>{
  const t=e.target.closest("[data-pid],[data-path],[data-shape],[data-salt],[data-cnt],[data-act],[data-fhir],[data-review],[data-ph],[data-tab],[data-ptab],[data-take],[data-medit],[data-moff],[data-sdel],[data-cons],[data-lb],[data-phdel],[data-phed],[data-ai]");if(!t)return;

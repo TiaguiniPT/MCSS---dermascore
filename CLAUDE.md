@@ -1,0 +1,57 @@
+# DermaScore: guia para o Claude
+
+App de acompanhamento em dermatologia, para médico e doente. Calcula seis escalas de gravidade: PDAI, PASI, EASI, SALT, IHS4 e UAS7. Está em testes, **só com doentes fictícios**.
+
+Este ficheiro é público, como todo o repositório: não pôr aqui nomes, emails, palavras-passe nem chaves.
+
+## Manter este ficheiro atualizado
+Cada alteração à app atualiza o CLAUDE.md no mesmo pull request, se mudar a estrutura, uma regra ou o "Estado atual". Corrigir o que deixou de ser verdade em vez de acrescentar notas ao fim.
+
+## Onde está cada coisa
+- `DermaScore_PWA/`: a app publicada. HTML, CSS e JavaScript simples, sem compilação nem dependências a instalar.
+  - `index.html`: a página e todo o CSS da app.
+  - `app.js`: escalas e cálculo (`SCALES`, `compute`), ecrãs do médico (`viewMedico`) e do doente (`viewDoente`), demonstração (`seed`).
+  - `servidor.js`: contas e chamadas ao Supabase. `supabase.js` é a biblioteca oficial, não editar.
+  - `config.js`: endereço e chave pública do Supabase. Vazio, a app abre em demonstração, com dados só no browser.
+  - `sw.js`: uso sem internet. Um ficheiro novo da app entra na lista `F`, e a versão `C` sobe.
+  - `privacidade.html` e `termos.html`: rascunhos, com o que falta a amarelo.
+- `supabase/`: base de dados, testes de acesso e instruções (`LEIA-ME.md`).
+- `vercel.json`: publicação e política de segurança.
+
+## Ver e testar
+- Abrir localmente: `python3 -m http.server -d DermaScore_PWA 8000`. Para usar a demonstração, trabalhar numa cópia com `config.js` vazio e não enviar essa alteração.
+- Antes de dizer que está pronto, experimentar no browser, em 360, 768, 1024 e 1440 px: guardar uma avaliação de cada escala, enviar uma autoavaliação, validar como médico, e confirmar que não há erros na consola.
+- Alterações à base de dados: nova migração numerada em `supabase/migrations/`, e correr `supabase/testes/acessos.sql`.
+
+## Regras que não se quebram
+- **Um dia por preencher nunca bloqueia o dashboard semanal e nunca conta como zero.** No UAS7, 4 a 6 dias dão uma estimativa; menos de 4, não há pontuação.
+- Uma autoavaliação em branco não é "sem doença", e fica por validar até o médico a rever.
+- O texto escrito por pessoas é sempre escapado antes de entrar no HTML.
+- O browser só fala com as funções do schema `public`, nunca com as tabelas. Cada função confirma quem pede.
+- As chaves `secret` e `service_role` e a palavra-passe da base de dados nunca entram no repositório.
+- A política de segurança bloqueia JavaScript dentro do HTML e letras ou scripts de outros sites. Se o endereço do Supabase mudar, trocar em `config.js` e em `connect-src` no `vercel.json`.
+- Nada de dados de pessoas reais até o RGPD e o regulamento dos dispositivos médicos estarem tratados.
+
+## Design
+- Azul-petróleo (`--bar`, `--acc`) para menu e botões. Verde, laranja e vermelho só para gravidade e estado, sempre com a categoria escrita.
+- Inter no texto e Bricolage Grotesque nos títulos, ambas locais. Contraste do texto de pelo menos 4,5.
+- Nunca obrigar a andar para o lado: listas que abrem ou cartões em vez de tabelas largas.
+- Respeitar `prefers-reduced-motion`. Tudo o que se clica funciona também com o teclado.
+- Mudanças visíveis e com carácter, sem retirar funções nem legibilidade.
+
+## Como trabalhar
+- Textos da app, documentação e pull requests em português europeu, em frases simples.
+- Mostrar uma pré-visualização antes de aceitar uma mudança visual. Fazer commit só quando a pessoa responsável der luz verde. Aceitar um pull request em `main` publica logo o site, por isso precisa também de um sim.
+- Skills, quando estiverem instaladas: `frontend-design` nas mudanças visuais; de `superpowers`, `brainstorming` e `writing-plans` antes de uma função nova, `systematic-debugging` nos erros e `verification-before-completion` antes de dar algo por feito. As regras deste ficheiro ganham às das skills.
+- Código ou letras de terceiros só depois de verificar a licença, e com ela incluída.
+
+## Estado atual (28 de dezembro de 2026)
+- Publicado em https://mcss-dermascore.vercel.app/, com contas de médico e doente num projeto Supabase de testes.
+- Novo design no pull request 5, por aceitar.
+- Falta:
+  - Recuperação de palavra-passe por email: nunca testada, faltam os Redirect URLs e o serviço de email (SMTP).
+  - Confirmação de email, desligada durante os testes.
+  - Segundo fator para médicos.
+  - Ecrã para partilhar um doente com um colega.
+  - Análise de fotografias por IA na versão com contas.
+  - Responsável pelos dados e contacto nos textos legais; revisão por jurista ou encarregado de proteção de dados.
