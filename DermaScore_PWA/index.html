@@ -120,6 +120,7 @@ code{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;font-size:.9em;
 .eyebrow{font-size:13px;font-weight:600;color:var(--acc);margin-bottom:4px}
 .done{text-align:center;padding:40px 24px}
 .done .ck{width:64px;height:64px;border-radius:50%;background:var(--mild);display:grid;place-items:center;margin:0 auto 16px}
+.wk{display:flex;gap:4px;margin-top:6px}.wk span{width:28px;border-radius:7px;background:var(--fill);text-align:center;font-size:12.5px;font-weight:600;padding:2px 0 3px}.wk i{display:block;font-style:normal;font-weight:400;font-size:10px;color:var(--mute)}.wk .no{background:rgba(255,159,10,.16);color:#a35f00}
 .foot{font-size:12px;color:var(--mute);text-align:center;margin-top:30px}
 
 .segc{display:inline-flex;flex-wrap:wrap;background:rgba(118,118,128,.12);border-radius:10px;padding:2px;margin:0 0 18px}
@@ -322,11 +323,21 @@ function emptyDetail(sc){
  if(sc==="PASI"||sc==="EASI"){const n=SCALES[sc].signs.length,reg={};REG_GROUPS.forEach(([k])=>reg[k]={signs:Array(n).fill(0),area:0});return{child:false,reg};}
  if(sc==="SALT")return{pct:{topo:0,dir:0,esq:0,post:0}};
  if(sc==="IHS4")return{n:0,a:0,t:0};
- if(sc==="UAS7")return{days:Array.from({length:7},()=>[0,0])};
+ if(sc==="UAS7")return{days:Array.from({length:7},()=>[null,null])};
 }
-/* Autoavaliação: no UAS7 os dias começam por responder, para não confundir "por preencher" com "sem sintomas" */
-function blankLay(sc){const d=emptyDetail(sc);if(sc==="UAS7")d.days=d.days.map(()=>[null,null]);return d;}
-const missingDays=e=>e.sc==="UAS7"?e.detail.days.filter(x=>x.includes(null)).length:0;
+/* UAS7: um dia só conta com as duas respostas; um dia por preencher nunca conta como 0.
+   Com 4 a 6 dias: estimativa = média dos dias preenchidos × 7. Com menos de 4: sem pontuação.
+   Regra dos ensaios clínicos NCT02392624 (omalizumab) e NCT04210843 (ligelizumab). */
+const UAS_MIN=4;
+const partial=a=>a.days!==undefined&&a.days<7;
+const scTxt=a=>a.total===null?"—":(partial(a)?"≈ ":"")+nf(a.total);
+const aBand=(sc,a)=>a.total===null?{i:-1,label:"Sem pontuação",cls:"fut"}:band(sc,a.total);
+const daysTag=a=>partial(a)?` <span class="tag pend">${a.days} de 7 dias</span>`:"";
+const scored=pid=>sorted(pid).filter(a=>a.total!==null);
+function weekStrip(a){
+ if(!a.detail||!a.detail.days)return"";
+ return `<div class="wk">${a.detail.days.map((x,i)=>{const no=x.includes(null);return `<span class="${no?"no":""}" title="Dia ${i+1}: ${no?"por preencher":x[0]+x[1]+" pontos"}"><i>${i+1}</i>${no?"–":x[0]+x[1]}</span>`;}).join("")}</div>`;
+}
 function weights(sc,d){if(sc==="EASI"&&d.child)return{cabeca:.2,sup:.2,tronco:.3,inf:.3};return{cabeca:.1,sup:.2,tronco:.3,inf:.4};}
 function compute(sc,d){
  if(sc==="PDAI"){const pele=Object.values(d.skin).reduce((a,b)=>a+b,0),muc=Object.values(d.muc).reduce((a,b)=>a+b,0),dano=Object.values(d.dmg).reduce((a,b)=>a+b,0)+d.couroDmg;
@@ -334,7 +345,9 @@ function compute(sc,d){
  if(sc==="PASI"||sc==="EASI"){const w=weights(sc,d),sub={};let t=0;REG_GROUPS.forEach(([k,l])=>{const g=d.reg[k];const v=w[k]*g.area*g.signs.reduce((a,b)=>a+b,0);sub[l]=r1(v);t+=v;});return{total:r1(t),sub};}
  if(sc==="SALT"){const sub={};let t=0;SALT_REG.forEach(([k,l,w])=>{const v=d.pct[k]*w/100;sub[l]=r1(v);t+=v;});return{total:r1(t),sub};}
  if(sc==="IHS4")return{total:d.n+2*d.a+4*d.t,sub:{"Nódulos":d.n,"Abcessos (×2)":2*d.a,"Túneis drenantes (×4)":4*d.t}};
- if(sc==="UAS7"){let p=0,c=0;d.days.forEach(([a,b])=>{p+=a;c+=b});return{total:p+c,sub:{"Pápulas":p,"Comichão":c}};}
+ if(sc==="UAS7"){const ok=d.days.filter(x=>!x.includes(null)),n=ok.length;let p=0,c=0;ok.forEach(([a,b])=>{p+=a;c+=b});
+  if(n===7)return{total:p+c,sub:{"Pápulas":p,"Comichão":c},days:7};
+  return{total:n>=UAS_MIN?Math.round((p+c)/n*7):null,sub:{},days:n};}
 }
 
 /* ===================== DADOS (demo) ===================== */
@@ -528,7 +541,7 @@ function ptAiCard(p){
 function myDataObj(p){
  const c=DB.cons[p.id]||{};
  return{titular:{nome:p.nome,idade:p.idade,numeroProcesso:p.proc,numeroUtente:p.utente,diagnostico:p.dx},
-  avaliacoes:sorted(p.id).map(a=>({data:a.date,escala:SCALES[p.sc].nome,pontuacao:a.total,gravidade:band(p.sc,a.total).label,origem:a.origin,estado:a.status,fotografias:a.photos.length,nota:a.note||undefined,sugestaoIA:a.ai?a.ai.total:undefined})),
+  avaliacoes:sorted(p.id).map(a=>({data:a.date,escala:SCALES[p.sc].nome,pontuacao:a.total,pontuacaoEstimada:partial(a)&&a.total!==null?true:undefined,diasPreenchidos:a.days,gravidade:a.total===null?null:band(p.sc,a.total).label,origem:a.origin,estado:a.status,fotografias:a.photos.length,nota:a.note||undefined,sugestaoIA:a.ai?a.ai.total:undefined})),
   medicacao:(DB.meds[p.id]||[]).map(m=>({medicamento:`${m.nome} ${m.dose}`,via:m.via,posologia:posologia(m),indicacoes:m.desc,inicio:m.inicio,fim:m.fim||undefined,ativo:m.ativo!==false,tomasRegistadas:(DB.tomas[m.id]||[]).length})),
   recomendacoes:(DB.sug[p.id]||[]).map(x=>({data:x.date,categoria:x.cat,texto:x.txt})),
   autorizacoes:{informacaoLida:c.info?c.info.date:null,fotografias:has(p.id,"fotos"),analisePorIA:has(p.id,"ia")},
@@ -644,12 +657,12 @@ function editorHTML(){
  if(sc==="UAS7"){
   const W=lay?["Nenhuma","Poucas (< 20)","Várias (20–50)","Muitas (> 50 ou placas grandes)"]:["0","< 20","20–50","> 50"];
   const I=lay?["Nenhuma","Ligeira","Incomoda","Intensa (impede o dia a dia ou o sono)"]:["Ausente","Ligeiro","Moderado","Intenso"];
-  h+=`<div class="card" style="overflow:auto"><table><caption class="small muted" style="text-align:left;caption-side:bottom;padding-top:6px">${lay?"Preencha um dia de cada vez, durante 7 dias seguidos.":"UAS7 = soma dos 7 dias; só é interpretável com a semana completa."}</caption><tr><th>Dia</th><th>${lay?"Borbulhas / pápulas nas 24 h":"Pápulas (24 h)"}</th><th>${lay?"Comichão":"Prurido"}</th></tr>
+  h+=`<div class="card" style="overflow:auto"><table><caption class="small muted" style="text-align:left;caption-side:bottom;padding-top:6px">${lay?"Preencha os dias que conseguir. Se falhou um dia, deixe-o em branco; se não teve nada, escolha “Nenhuma”. Para limpar uma resposta, toque nela outra vez.":"UAS7 = soma dos 7 dias. Deixe em branco os dias sem registo: não contam como 0."}</caption><tr><th>Dia</th><th>${lay?"Borbulhas / pápulas nas 24 h":"Pápulas (24 h)"}</th><th>${lay?"Comichão":"Prurido"}</th></tr>
   ${d.days.map((x,i)=>`<tr><td><b>${i+1}</b></td><td>${seg(`days.${i}.0`,x[0],4,W.map((t,j)=>`${j} · ${t}`))}</td><td>${seg(`days.${i}.1`,x[1],4,I.map((t,j)=>`${j} · ${t}`))}</td></tr>`).join("")}</table></div>`;
  }
- const falta=missingDays(e);
- if(falta)return h+`<div class="score"><div><div class="small muted">${S.nome} (0–${S.max})</div><div class="big">—</div></div><div class="small muted">Falta${falta>1?"m":""} ${falta} dia${falta>1?"s":""} por preencher. A pontuação aparece quando a semana estiver completa.</div></div>`;
- const r=compute(sc,d),b=band(sc,r.total);
+ const r=compute(sc,d),b=aBand(sc,r);
+ if(partial(r))return h+`<div class="score"><div><div class="small muted">${S.nome} (0–${S.max})${r.total===null?"":" · estimativa"}</div><div class="big">${scTxt(r)}</div></div><span class="pill c-${b.cls}">${b.label}</span>${daysTag(r)}
+ <div class="small muted" style="flex:1;min-width:220px">${r.total===null?`Pode guardar ou enviar assim. A partir de ${UAS_MIN} dias preenchidos, a app mostra uma estimativa da semana.`:"Média dos dias preenchidos × 7. Não é um UAS7 completo."}</div></div>`;
  h+=`<div class="score"><div><div class="small muted">${S.nome}${S.max?` (0–${S.max})`:""}</div><div class="big">${String(r.total).replace(".",",")}</div></div><span class="pill c-${b.cls}">${b.label}</span>
  <div class="small muted">${Object.entries(r.sub).map(([k,v])=>`${k}: ${String(v).replace(".",",")}`).join(" · ")}</div></div>`;
  return h;
@@ -658,14 +671,16 @@ function editorHTML(){
 /* ===================== GRÁFICO ===================== */
 function chart(pid){
  const p=P(pid),S=SCALES[p.sc],l=sorted(pid);if(!l.length)return"";
- const W=640,H=220,L=40,R=12,T=12,B=30,mx=Math.max(S.ymin,Math.ceil(Math.max(...l.map(a=>a.total))*1.15));
+ const W=640,H=220,L=40,R=12,T=12,B=30,mx=Math.max(S.ymin,Math.ceil(Math.max(...scored(pid).map(a=>a.total))*1.15));
  const x=i=>l.length===1?(L+W-R)/2:L+i*(W-L-R)/(l.length-1),y=v=>T+(H-T-B)*(1-v/mx);
  const colors={ok:"#007aff",mild:"#34c759",mod:"#ff9f0a",sev:"#ff3b30",vsev:"#af1d1d"};
  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">`;let lo=0;
  S.bands.forEach(([lim,lab,cls])=>{const hi=Math.min(lim,mx);if(hi>lo||(lim===0)){const y1=y(hi),y0=y(lo);if(y0-y1>0.5)s+=`<rect x="${L}" y="${y1}" width="${W-L-R}" height="${y0-y1}" fill="${colors[cls]}" opacity=".07"/><text x="${W-R-4}" y="${y1+12}" text-anchor="end" font-size="10" fill="${colors[cls]}">${lab}</text>`;}lo=Math.max(lo,lim);});
  [0,.25,.5,.75,1].forEach(f=>{const v=Math.round(mx*f);s+=`<text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="10" fill="#8e8e93">${v}</text><line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#e5e5ea"/>`;});
- s+=`<polyline fill="none" stroke="#0071e3" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${l.map((a,i)=>`${x(i)},${y(a.total)}`).join(" ")}"/>`;
- l.forEach((a,i)=>{const c=colors[band(p.sc,a.total).cls];s+=`<circle cx="${x(i)}" cy="${y(a.total)}" r="5.5" fill="${a.status==="pendente"?"#fff":c}" stroke="${c}" stroke-width="2.5"><title>${fmt(a.date)}: ${a.total}</title></circle><text x="${x(i)}" y="${y(a.total)-10}" text-anchor="middle" font-size="11" font-weight="600">${String(a.total).replace(".",",")}</text><text x="${x(i)}" y="${H-10}" text-anchor="middle" font-size="10" fill="#8e8e93">${fmt(a.date).slice(0,5)}</text>`;});
+ /* A linha interrompe-se nas semanas sem pontuação e fica tracejada junto a uma estimativa */
+ l.forEach((a,i)=>{const q=l[i-1];if(q&&q.total!==null&&a.total!==null)s+=`<line x1="${x(i-1)}" y1="${y(q.total)}" x2="${x(i)}" y2="${y(a.total)}" stroke="#0071e3" stroke-width="2.5" stroke-linecap="round"${partial(a)||partial(q)?' stroke-dasharray="5 6"':""}/>`;});
+ l.forEach((a,i)=>{if(a.total===null){const an=i===l.length-1&&i?"end":"middle",tx=i===l.length-1&&i?W:x(i);s+=`<text x="${tx}" y="${H-16}" text-anchor="${an}" font-size="10" fill="#8e8e93">${fmt(a.date).slice(0,5)}</text><text x="${tx}" y="${H-4}" text-anchor="${an}" font-size="10" fill="#a35f00">${a.days} de 7 dias</text>`;return;}
+  const c=colors[band(p.sc,a.total).cls];s+=`<circle cx="${x(i)}" cy="${y(a.total)}" r="5.5" fill="${a.status==="pendente"?"#fff":c}" stroke="${c}" stroke-width="2.5"><title>${fmt(a.date)}: ${scTxt(a)}${partial(a)?` (estimativa, ${a.days} de 7 dias)`:""}</title></circle><text x="${x(i)}" y="${y(a.total)-10}" text-anchor="middle" font-size="11" font-weight="600">${scTxt(a)}</text><text x="${x(i)}" y="${H-10}" text-anchor="middle" font-size="10" fill="#8e8e93">${fmt(a.date).slice(0,5)}</text>`;});
  return s+"</svg>";
 }
 
@@ -674,12 +689,14 @@ function chart(pid){
 function alerts(pid){
  const p=P(pid),sc=p.sc,l=sorted(pid),out=[];
  if(l.length){
-  l.filter(a=>a.status==="pendente").forEach(a=>out.push({t:"warn",tab:"aval",m:`Autoavaliação de ${fmt(a.date)} por validar (${SCALES[sc].nome} ${nf(a.total)}).`}));
-  const last=l[l.length-1],prev=l[l.length-2];
+  l.filter(a=>a.status==="pendente").forEach(a=>out.push({t:"warn",tab:"aval",m:`Autoavaliação de ${fmt(a.date)} por validar (${partial(a)?`semana incompleta, ${a.days} de 7 dias${a.total===null?", sem pontuação":`; ${SCALES[sc].nome} estimado ${scTxt(a)}`}`:`${SCALES[sc].nome} ${nf(a.total)}`}).`}));
+  const rec=l[l.length-1];
+  if(partial(rec)&&rec.status!=="pendente")out.push({t:"warn",tab:"aval",m:`Última semana incompleta (${rec.days} de 7 dias)${rec.total===null?": sem pontuação. As comparações usam as avaliações anteriores":""}.`});
+  const sl=scored(pid),last=sl[sl.length-1],prev=sl[sl.length-2],est=prev&&(partial(last)||partial(prev))?" Inclui uma semana incompleta: valor estimado.":"";
   if(prev){const b1=band(sc,prev.total),b2=band(sc,last.total);
-   if(b2.i>b1.i)out.push({t:"bad",tab:"aval",m:`Agravamento: passou de <b>${b1.label}</b> para <b>${b2.label}</b> (${nf(prev.total)} → ${nf(last.total)}). Considerar antecipar consulta.`});
-   else if(prev.total>0&&(last.total-prev.total)/prev.total>=0.25&&last.total-prev.total>=2)out.push({t:"bad",tab:"aval",m:`Aumento de ${Math.round((last.total-prev.total)/prev.total*100)}% desde a avaliação anterior (${nf(prev.total)} → ${nf(last.total)}).`});}
-  if(SCALES[sc].resp&&l.length>1&&l[0].total>0){const red=(l[0].total-last.total)/l[0].total;
+   if(b2.i>b1.i)out.push({t:"bad",tab:"aval",m:`Agravamento: passou de <b>${b1.label}</b> para <b>${b2.label}</b> (${scTxt(prev)} → ${scTxt(last)}). Considerar antecipar consulta.${est}`});
+   else if(prev.total>0&&(last.total-prev.total)/prev.total>=0.25&&last.total-prev.total>=2)out.push({t:"bad",tab:"aval",m:`Aumento de ${Math.round((last.total-prev.total)/prev.total*100)}% desde a avaliação anterior (${scTxt(prev)} → ${scTxt(last)}).${est}`});}
+  if(SCALES[sc].resp&&last&&l.length>1&&l[0].total>0){const red=(l[0].total-last.total)/l[0].total;
    if(red>=0.75)out.push({t:"good",tab:"aval",m:`Resposta ${SCALES[sc].nome} 75 atingida: redução de ${Math.round(red*100)}% face à avaliação inicial.`});
    else if(red>=0.5)out.push({t:"good",tab:"aval",m:`Resposta ${SCALES[sc].nome} 50: redução de ${Math.round(red*100)}% face à avaliação inicial.`});}
  }
@@ -696,8 +713,8 @@ function matches(q){const n=norm(q);if(!n)return DB.patients;return DB.patients.
 function plistItems(){
  const list=matches(UI.q);
  if(!list.length)return`<div class="small muted" style="padding:14px 10px">Nenhum doente encontrado para “${esc(UI.q)}”.</div>`;
- return list.map(q=>{const l=sorted(q.id),last=l[l.length-1],b=last?band(q.sc,last.total):null,al=alerts(q.id).some(a=>a.t!=="good");
-  return `<div class="pt ${q.id===UI.pid?"act":""}" data-pid="${q.id}"><div class="av">${esc(ini(q.nome))}</div><div style="min-width:0;flex:1"><div class="nm">${esc(q.nome)}</div><div class="pid">Nº processo ${q.proc}</div><div class="dx">${q.dx} · ${SCALES[q.sc].nome}${b?` <span class="pill c-${b.cls}" style="font-size:10.5px">${nf(last.total)}</span>`:""}</div></div>${al?'<span class="dot" title="Alerta"></span>':""}</div>`}).join("");
+ return list.map(q=>{const l=sorted(q.id),last=l[l.length-1],b=last?aBand(q.sc,last):null,al=alerts(q.id).some(a=>a.t!=="good");
+  return `<div class="pt ${q.id===UI.pid?"act":""}" data-pid="${q.id}"><div class="av">${esc(ini(q.nome))}</div><div style="min-width:0;flex:1"><div class="nm">${esc(q.nome)}</div><div class="pid">Nº processo ${q.proc}</div><div class="dx">${q.dx} · ${SCALES[q.sc].nome}${b?` <span class="pill c-${b.cls}" style="font-size:10.5px">${last.total===null?`${last.days} de 7 dias`:scTxt(last)}</span>`:""}</div></div>${al?'<span class="dot" title="Alerta"></span>':""}</div>`}).join("");
 }
 function viewMedico(){
  const p=P(UI.pid);
@@ -728,10 +745,10 @@ function viewMedico(){
 function tabAval(p){
  const l=sorted(p.id),S=SCALES[p.sc];
  if(!l.length)return `<div class="card done"><h2>Ainda sem avaliações</h2><p class="muted" style="max-width:520px;margin:0 auto 18px">Faça a primeira avaliação ${S.nome} para começar a acompanhar a evolução deste doente. A medicação e as sugestões já podem ser usadas nos outros separadores.</p><button class="btn pri" data-act="new">+ Primeira avaliação</button></div>`;
- return `<div class="card"><h3>Evolução · ${S.nome}</h3>${chart(p.id)}<div class="small muted">Círculo vazio = autoavaliação ainda por validar. Faixas = categorias de gravidade validadas.</div></div>
+ return `<div class="card"><h3>Evolução · ${S.nome}</h3>${chart(p.id)}<div class="small muted">Círculo vazio = autoavaliação ainda por validar. Faixas = categorias de gravidade validadas.${l.some(partial)?" ≈ e linha tracejada = estimativa de uma semana incompleta; semanas com menos de 4 dias não têm pontuação.":""}</div></div>
  ${gallery(p.id,false)}
  <div class="card" style="overflow:auto"><h3>Avaliações</h3><table><tr><th>Data</th><th>Pontuação</th><th>Gravidade</th><th>Origem</th><th>Estado</th><th>Fotos / nota</th><th></th></tr>
- ${[...l].reverse().map(a=>{const b=band(p.sc,a.total);return `<tr><td>${fmt(a.date)}</td><td><b>${nf(a.total)}</b>${a.ai?` <span class="tag aitag" title="Sugestão da IA a partir das fotografias">IA sugeriu ${nf(a.ai.total)}${a.ai.applied?", revista":""}</span>`:""}${Object.keys(a.sub).length?`<div class="small muted">${Object.entries(a.sub).map(([k,v])=>`${k} ${nf(v)}`).join(" · ")}</div>`:""}</td><td><span class="pill c-${b.cls}">${b.label}</span></td><td>${a.origin}</td><td><span class="tag ${a.status==="pendente"?"pend":""}">${a.status}</span></td>
+ ${[...l].reverse().map(a=>{const b=aBand(p.sc,a);return `<tr><td>${fmt(a.date)}</td><td><b>${scTxt(a)}</b>${daysTag(a)}${weekStrip(a)}${a.ai?` <span class="tag aitag" title="Sugestão da IA a partir das fotografias">IA sugeriu ${nf(a.ai.total)}${a.ai.applied?", revista":""}</span>`:""}${Object.keys(a.sub).length?`<div class="small muted">${Object.entries(a.sub).map(([k,v])=>`${k} ${nf(v)}`).join(" · ")}</div>`:""}</td><td><span class="pill c-${b.cls}">${b.label}</span></td><td>${a.origin}</td><td><span class="tag ${a.status==="pendente"?"pend":""}">${a.status}</span></td>
   <td class="thumbs">${a.photos.map((ph,i)=>`<img src="${ph}" data-ph="${a.id}:${i}" alt="foto">`).join("")}${a.note?`<div class="small">“${esc(a.note)}”</div>`:""}</td>
   <td style="white-space:nowrap">${a.status==="pendente"?`<button class="btn sm pri" data-review="${a.id}">Rever</button> `:""}<button class="btn sm" data-fhir="${a.id}">FHIR</button></td></tr>`}).join("")}</table></div>`;
 }
@@ -787,7 +804,7 @@ function medForm(m){
 }
 
 /* ===================== FOTOGRAFIAS: GALERIA E COMPARAÇÃO ===================== */
-function photoList(pid){const p=P(pid);return sorted(pid).flatMap(a=>{const b=band(p.sc,a.total);return a.photos.map(src=>({src,date:a.date,total:a.total,label:b.label,cls:b.cls,origin:a.origin,status:a.status,note:a.note}));});}
+function photoList(pid){const p=P(pid);return sorted(pid).flatMap(a=>{const b=aBand(p.sc,a);return a.photos.map(src=>({src,date:a.date,total:scTxt(a),label:b.label,cls:b.cls,origin:a.origin,status:a.status,note:a.note}));});}
 function gallery(pid,lay){
  const L=photoList(pid);
  if(!L.length)return lay?"":`<div class="card"><h3>Fotografias</h3><p class="muted small" style="margin:0">Ainda não há fotografias. O doente pode enviá-las na autoavaliação e o médico pode juntá-las numa nova avaliação.</p></div>`;
@@ -985,7 +1002,7 @@ function viewDoente(){
  const nSug=(DB.sug[p.id]||[]).length;
  let h=`<div class="row" style="justify-content:flex-end;margin-bottom:8px"><label class="small muted">Demonstração: entrar como <select id="asSel" style="width:auto;margin-left:6px">${DB.patients.map(q=>`<option value="${q.id}" ${q.id===p.id?"selected":""}>${esc(q.nome)} (${q.dx})</option>`).join("")}</select></label></div>`;
  h+=`<div class="hero"><div class="eyebrow">Nº utente ${fmtUt(p.utente)}</div><h1>Olá, ${esc(p.nome.split(" ")[0])}.</h1><p>Aqui pode acompanhar a sua medicação, avaliar a sua pele e falar com o seu médico.</p>
- <div class="kv"><div><div class="small muted">A sua doença</div><b>${p.dx}</b></div><div><div class="small muted">Tomas de hoje</div><b>${dosesT.filter(x=>x.st==="tomada").length} de ${dosesT.length}</b></div><div><div class="small muted">Estado na última avaliação</div>${l.length?`<span class="pill c-${band(p.sc,l[l.length-1].total).cls}">${band(p.sc,l[l.length-1].total).label}</span>`:"—"}</div></div></div>`;
+ <div class="kv"><div><div class="small muted">A sua doença</div><b>${p.dx}</b></div><div><div class="small muted">Tomas de hoje</div><b>${dosesT.filter(x=>x.st==="tomada").length} de ${dosesT.length}</b></div><div><div class="small muted">Estado na última avaliação</div>${l.length?`<span class="pill c-${aBand(p.sc,l[l.length-1]).cls}">${aBand(p.sc,l[l.length-1]).label}</span>${daysTag(l[l.length-1])}`:"—"}</div></div></div>`;
  if(!DB.cons[p.id])return h+ptGate(p);
  h+=`<div class="segc">${[["hoje","Hoje",late.length],["aval","Avaliar a pele",0],["sug","Recomendações",0],["priv","Privacidade",0]].map(([k,lb,n])=>`<button class="${UI.ptab===k?"act":""}" data-ptab="${k}">${lb}${bdg(n)}</button>`).join("")}</div>`;
  if(UI.ptab==="hoje"){
@@ -998,10 +1015,10 @@ function viewDoente(){
  if(UI.ptab==="aval"){
   if(UI.sent){h+=`<div class="card done"><div class="ck"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>Enviado ao seu médico</h2><p class="muted" style="max-width:560px;margin:0 auto 18px">Obrigado! A sua avaliação foi enviada ao seu médico, que a vai rever. Se piorar muito ou tiver febre, dor intensa ou dificuldade em comer ou beber, contacte o seu médico ou ligue para o SNS 24 (808 24 24 24).</p><button class="btn pri" data-act="again">Fazer nova avaliação</button></div>`;}
   else{
-   if(!UI.ed||UI.ed.pid!==p.id||!UI.ed.lay)UI.ed={pid:p.id,sc:p.sc,detail:blankLay(p.sc),lay:true,photos:[],note:"",date:today()};
+   if(!UI.ed||UI.ed.pid!==p.id||!UI.ed.lay)UI.ed={pid:p.id,sc:p.sc,detail:emptyDetail(p.sc),lay:true,photos:[],note:"",date:today()};
    h+=`<div id="editor">${editorHTML()}</div>${photoBox()}<div class="row"><button class="btn pri" data-act="send">Enviar ao meu médico</button><span class="small muted">A pontuação é uma ajuda; não substitui a consulta.</span></div>`;
   }
-  if(l.length)h+=`<div class="card" style="margin-top:18px;max-width:760px"><h3>O seu historial</h3>${chart(p.id)}</div>`;
+  if(l.length)h+=`<div class="card" style="margin-top:18px;max-width:760px"><h3>O seu historial</h3>${chart(p.id)}${weekStrip(l[l.length-1])?`<div class="small muted" style="margin-top:8px">Última semana enviada, dia a dia${partial(l[l.length-1])?` (${l[l.length-1].days} de 7 dias preenchidos)`:""}</div>${weekStrip(l[l.length-1])}`:""}</div>`;
   h+=gallery(p.id,true);
  }
  if(UI.ptab==="priv")h+=ptPriv(p);
@@ -1017,7 +1034,8 @@ function viewEscalas(){
  <div style="overflow:auto"><table><tr><th>Doença</th><th>Escala</th><th>O que mede</th><th>Intervalo</th><th>Categorias</th><th>Fonte</th></tr>
  ${Object.entries(SCALES).map(([k,S])=>{const cats=S.bands.map(([lim,lab,cls],i)=>`<div style="margin:2px 0"><span class="pill c-${cls}">${lab}</span> <span style="white-space:nowrap">${S.txt[i]}</span></div>`).join("");
   return `<tr><td><b>${S.doenca}</b></td><td><b>${S.nome}</b><div class="small muted">${S.longo}</div></td><td class="small">${S.mede}</td><td>${S.max?`0–${S.max}`:"0+"}</td><td class="small">${cats}</td><td class="small muted">${S.fonte}</td></tr>`}).join("")}</table></div>
- <p class="small muted">Nota: no PASI, o consenso europeu também usa BSA e DLQI; aqui mostra-se só o critério PASI.</p></div>
+ <p class="small muted">Nota: no UAS7, um dia por preencher nunca conta como 0. Com 4 a 6 dias, a app mostra uma estimativa (média dos dias preenchidos × 7), sempre assinalada com ≈; com menos de 4 dias não há pontuação. É a regra usada em ensaios clínicos (NCT02392624, NCT04210843).</p>
+  <p class="small muted">Nota: no PASI, o consenso europeu também usa BSA e DLQI; aqui mostra-se só o critério PASI.</p></div>
  <div class="card"><h2>Regras de alerta do protótipo</h2><ul><li><b>Autoavaliação por validar</b>: o doente enviou uma avaliação que o médico ainda não reviu.</li><li><b>Agravamento</b>: a última avaliação está numa categoria de gravidade mais alta do que a anterior.</li><li><b>Aumento ≥ 25%</b> (e de pelo menos 2 pontos) em relação à avaliação anterior, mesmo sem mudar de categoria.</li><li><b>Resposta ao tratamento</b> (PASI e EASI): redução ≥ 50% ou ≥ 75% face à primeira avaliação (PASI 50/75, EASI 50/75).</li></ul>
  <p class="small muted">Os limiares de 25% e 2 pontos são uma proposta do grupo, a afinar com o clínico de referência. Não são critérios validados.</p></div>
  <div class="card"><h2>Proteção de dados (RGPD)</h2><p>Os dados de saúde e as fotografias são categorias especiais de dados (art. 9.º do RGPD). O protótipo mostra como a aplicação aplica as regras:</p>
@@ -1039,14 +1057,14 @@ function viewEscalas(){
 
 /* ===================== FHIR ===================== */
 function fhir(pid,a){
- const p=P(pid),S=SCALES[p.sc],b=band(p.sc,a.total);
+ const p=P(pid),S=SCALES[p.sc],b=aBand(p.sc,a),nul=a.total===null,inc=partial(a);
  return{resourceType:"Observation",id:a.id,status:a.status==="pendente"?"preliminary":"final",
   category:[{coding:[{system:"http://terminology.hl7.org/CodeSystem/observation-category",code:"survey",display:"Survey"}]}],
   code:{text:`${S.nome} — ${S.longo}`},subject:{reference:`Patient/${p.id}`,display:p.nome},
   effectiveDateTime:a.date,performer:[{display:a.origin}],
-  valueQuantity:{value:a.total,unit:S.unid},interpretation:[{text:`Gravidade: ${b.label}`}],
-  component:Object.entries(a.sub).map(([k,v])=>({code:{text:k},valueQuantity:{value:v}})),
-  method:a.ai?{text:`Escala preenchida com apoio de IA a partir das fotografias (sugestão ${a.ai.total}) e validada pelo médico`}:undefined,
+  valueQuantity:nul?undefined:{value:a.total,unit:S.unid},dataAbsentReason:nul?{text:`Só ${a.days} de 7 dias preenchidos: insuficiente para calcular a pontuação`}:undefined,interpretation:nul?undefined:[{text:`Gravidade: ${b.label}`}],
+  component:[...Object.entries(a.sub),...(inc?[["Dias preenchidos (de 7)",a.days]]:[])].map(([k,v])=>({code:{text:k},valueQuantity:{value:v}})),
+  method:a.ai?{text:`Escala preenchida com apoio de IA a partir das fotografias (sugestão ${a.ai.total}) e validada pelo médico`}:inc&&!nul?{text:`Estimativa de semana incompleta: média de ${a.days} dias preenchidos × 7. Não é um UAS7 completo`}:undefined,
   derivedFrom:a.photos.length?a.photos.map((_,j)=>({reference:`Media/${a.id}-f${j+1}`})):undefined,
   note:a.note?[{text:a.note}]:undefined};
 }
@@ -1068,8 +1086,10 @@ function render(){
  const q=document.getElementById("q");if(q){q.oninput=ev=>{UI.q=ev.target.value;document.getElementById("plistItems").innerHTML=plistItems();};
   q.onkeydown=ev=>{if(ev.key==="Enter"){const m=matches(UI.q);if(m.length===1){if(UI.pid!==m[0].id){UI.tab="aval";logEv(m[0].id,WHO_DOC,"Consultou a ficha clínica");save();}UI.pid=m[0].id;UI.mlist=false;UI.view="list";UI.ed=null;render();}}};}
 }
+/* UAS7 sem nenhum dia, fotografia ou nota: não há nada para guardar */
+function noDays(){const e=UI.ed;if(compute(e.sc,e.detail).days!==0||e.photos.length||e.note)return false;toast("Preencha pelo menos um dia. Se num dia não teve nada, escolha “Nenhuma” nas duas perguntas.");return true;}
 /* Doente: envia a autoavaliação ao médico */
-function sendSelf(){const e2=UI.ed,r=compute(e2.sc,e2.detail);logEv(e2.pid,WHO_PT,`Enviou uma autoavaliação${e2.photos.length?` com ${e2.photos.length} fotografia${e2.photos.length>1?"s":""}`:""}`);DB.ass[e2.pid].push({id:Math.random().toString(36).slice(2),date:today(),total:r.total,sub:r.sub,origin:"Doente",status:"pendente",detail:e2.detail,photos:e2.photos,note:e2.note});save();UI.sent=true;UI.ed=null;render();window.scrollTo(0,0);}
+function sendSelf(){const e2=UI.ed,r=compute(e2.sc,e2.detail);logEv(e2.pid,WHO_PT,`Enviou uma autoavaliação${e2.photos.length?` com ${e2.photos.length} fotografia${e2.photos.length>1?"s":""}`:""}`);DB.ass[e2.pid].push({id:Math.random().toString(36).slice(2),date:today(),total:r.total,sub:r.sub,days:r.days,origin:"Doente",status:"pendente",detail:e2.detail,photos:e2.photos,note:e2.note});save();UI.sent=true;UI.ed=null;render();window.scrollTo(0,0);}
 function rerenderEditor(){const el=document.getElementById("editor");if(el)el.innerHTML=editorHTML();}
 function readPhotos(files){
  keepNote();UI.ed.phErr="";const fs=[...files];let left=fs.length;if(!left)return;
@@ -1137,7 +1157,7 @@ document.getElementById("app").addEventListener("click",e=>{
  if(t.dataset.cons){const k=t.dataset.cons;setCons(UI.patientAs,k,!has(UI.patientAs,k));render();return;}
  if(t.dataset.sdel){DB.sug[UI.pid]=DB.sug[UI.pid].filter(x=>x.id!==t.dataset.sdel);save();render();return;}
  if(t.dataset.pid){UI.mlist=false;if(UI.pid!==t.dataset.pid){UI.tab="aval";logEv(t.dataset.pid,WHO_DOC,"Consultou a ficha clínica");save();}UI.pid=t.dataset.pid;UI.view="list";UI.ed=null;render();return;}
- if(t.dataset.path!==undefined){keepNote();setPath(UI.ed.detail,t.dataset.path,+t.dataset.val);rerenderEditor();return;}
+ if(t.dataset.path!==undefined){keepNote();const clr=t.dataset.path.startsWith("days.")&&t.classList.contains("on");setPath(UI.ed.detail,t.dataset.path,clr?null:+t.dataset.val);rerenderEditor();return;}
  if(t.dataset.shape){const m=UI.ed.sc==="PDAI"?SHAPE_PDAI:SHAPE_REG;UI.ed.sel=m[t.dataset.shape];rerenderEditor();return;}
  if(t.dataset.salt){UI.ed.sel=t.dataset.salt;rerenderEditor();return;}
  if(t.dataset.cnt){const k=t.dataset.cnt;UI.ed.detail[k]=Math.max(0,UI.ed.detail[k]+ +t.dataset.d);rerenderEditor();return;}
@@ -1150,14 +1170,13 @@ document.getElementById("app").addEventListener("click",e=>{
  if(act==="new"){const p=P(UI.pid);UI.ed={pid:p.id,sc:p.sc,detail:emptyDetail(p.sc),lay:false,photos:[],note:"",date:today()};UI.ai=null;UI.view="editor";render();window.scrollTo(0,0);}
  if(act==="mList"){UI.mlist=true;render();window.scrollTo(0,0);return;}
  if(act==="cancel"){if(UI.ai&&UI.ai.ctl)UI.ai.ctl.abort();UI.ai=null;UI.view="list";UI.ed=null;render();window.scrollTo(0,0);}
- if(act==="saveMed"){keepNote();const e2=UI.ed,r=compute(e2.sc,e2.detail),aiRec=UI.ai&&UI.ai.status==="done"?{total:UI.ai.res.total,applied:!!UI.ai.applied}:undefined;
-  logEv(e2.pid,WHO_DOC,e2.reviewId?`Validou a autoavaliação (${SCALES[e2.sc].nome} ${nf(r.total)})`:`Registou avaliação ${SCALES[e2.sc].nome} (${nf(r.total)})${e2.photos.length?` com ${e2.photos.length} fotografia${e2.photos.length>1?"s":""}`:""}`);
-  if(e2.reviewId){const a=DB.ass[e2.pid].find(x=>x.id===e2.reviewId);Object.assign(a,{total:r.total,sub:r.sub,detail:e2.detail,status:"validada",origin:"Doente (validada pelo médico)",note:e2.note,photos:e2.photos,date:e2.date});if(aiRec)a.ai=aiRec;}
-  else DB.ass[e2.pid].push({id:Math.random().toString(36).slice(2),date:e2.date,total:r.total,sub:r.sub,origin:"Médico",status:"validada",detail:e2.detail,photos:e2.photos,note:e2.note,ai:aiRec});
+ if(act==="saveMed"){keepNote();if(noDays())return;const e2=UI.ed,r=compute(e2.sc,e2.detail),aiRec=UI.ai&&UI.ai.status==="done"?{total:UI.ai.res.total,applied:!!UI.ai.applied}:undefined;
+  logEv(e2.pid,WHO_DOC,e2.reviewId?`Validou a autoavaliação (${SCALES[e2.sc].nome} ${scTxt(r)}${partial(r)?`, ${r.days} de 7 dias`:""})`:`Registou avaliação ${SCALES[e2.sc].nome} (${scTxt(r)}${partial(r)?`, ${r.days} de 7 dias`:""})${e2.photos.length?` com ${e2.photos.length} fotografia${e2.photos.length>1?"s":""}`:""}`);
+  if(e2.reviewId){const a=DB.ass[e2.pid].find(x=>x.id===e2.reviewId);Object.assign(a,{total:r.total,sub:r.sub,days:r.days,detail:e2.detail,status:"validada",origin:"Doente (validada pelo médico)",note:e2.note,photos:e2.photos,date:e2.date});if(aiRec)a.ai=aiRec;}
+  else DB.ass[e2.pid].push({id:Math.random().toString(36).slice(2),date:e2.date,total:r.total,sub:r.sub,days:r.days,origin:"Médico",status:"validada",detail:e2.detail,photos:e2.photos,note:e2.note,ai:aiRec});
   UI.ai=null;
   save();UI.view="list";UI.ed=null;render();window.scrollTo(0,0);}
- if(act==="send"){keepNote();const falta=missingDays(UI.ed);
-  if(falta){toast(`Falta${falta>1?"m":""} ${falta} dia${falta>1?"s":""} por preencher. Se num dia não teve nada, escolha “Nenhuma” nas duas perguntas.`);return;}
+ if(act==="send"){keepNote();if(noDays())return;
   if(UI.ed.sc!=="UAS7"&&compute(UI.ed.sc,UI.ed.detail).total===0){openModal(`<h2>Não tem nenhuma lesão?</h2><p>A sua avaliação dá <b>0 pontos</b>, ou seja, pele sem sinais da doença. Se tem lesões, volte atrás e confirme que preencheu cada zona afetada por completo.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Voltar e preencher</button><button class="btn pri" data-act="sendZero">Não tenho lesões, enviar</button></div>`);return;}
   sendSelf();}
  if(act==="again"){UI.sent=false;UI.ed=null;render();}
