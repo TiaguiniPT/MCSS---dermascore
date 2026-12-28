@@ -47,13 +47,13 @@ async function recebe(f){
  if(f.cons)DB.cons[id]={info:{date:f.cons.info},fotos:{ok:!!f.cons.fotos,date:f.cons.fotos},ia:{ok:false,date:null}};else delete DB.cons[id];
  DB.ass[id]=f.ass.map(a=>{let sub={};try{sub=compute(p.sc,a.detail).sub;}catch(e){}
   const ids=a.fotos.filter(x=>FOTOS.has(x));
-  return{id:a.id,date:a.date,total:a.total,sub,detail:a.detail,note:a.note,status:a.status,origin:ORIG(a),fotoIds:ids,photos:ids.map(x=>FOTOS.get(x))};});
+  return{id:a.id,date:a.date,total:a.total,days:a.days??undefined,sub,detail:a.detail,note:a.note,status:a.status,origin:ORIG(a),fotoIds:ids,photos:ids.map(x=>FOTOS.get(x))};});
 }
 async function lista(){
  const l=await rpc("lista_doentes"),vistos=new Set(l.map(d=>d.id));
  DB.patients=DB.patients.filter(p=>vistos.has(p.id));
  l.forEach(d=>{poe(pessoa(d));if(d.id===UI.pid&&DB.log[d.id])return;
-  meds(d.id,d.meds);DB.ass[d.id]=d.ass.map(a=>({...a,sub:{},photos:[],note:"",origin:""}));});
+  meds(d.id,d.meds);DB.ass[d.id]=d.ass.map(a=>({...a,days:a.days??undefined,sub:{},photos:[],note:"",origin:""}));});
  DB.patients.sort((a,b)=>a.nome.localeCompare(b.nome,"pt"));
 }
 

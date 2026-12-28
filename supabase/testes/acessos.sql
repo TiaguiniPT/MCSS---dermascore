@@ -87,6 +87,14 @@ begin
   perform pg_temp.certo(f->'ass'->0->>'status' = 'validada' and jsonb_array_length(f->'ass'->0->'fotos') = 1, 'validação guarda a fotografia');
   perform pg_temp.recusa(format('select public.validar_avaliacao(%L,current_date,0,''{}'',%L,'''',null)', a, det), 'validar duas vezes');
 
+  -- UAS7: semanas incompletas
+  f := public.criar_doente('Doente Três','1990-01-01','Urticária crónica espontânea','9999994','999999994'); d1 := (f->'doente'->>'id')::uuid;
+  f := public.guardar_avaliacao(d1, current_date, null, '{}', '{"days":[[1,2],[0,0],[1,null],[null,null],[null,null],[null,null],[null,null]]}', '', null);
+  perform pg_temp.certo(f->'ass'->0->'total' = 'null' and f->'ass'->0->>'days' = '2', 'menos de 4 dias: guarda sem pontuação');
+  perform pg_temp.recusa(format('select public.guardar_avaliacao(%L,current_date,11,''{}'',''{"days":[[1,2],[0,0],[1,null],[null,null],[null,null],[null,null],[null,null]]}'','''',null)', d1), 'pontuação com menos de 4 dias');
+  d1 := (select (x->>'id')::uuid from jsonb_array_elements(public.lista_doentes()) x where x->>'proc' = '9999991');
+  perform pg_temp.recusa(format('select public.guardar_avaliacao(%L,current_date,null,''{}'',%L,'''',null)', d1, det), 'outra escala sem pontuação');
+
   -- Tomas e fim de acesso
   perform pg_temp.entra(u2); perform public.confirmar_informacao(false);
   perform pg_temp.recusa(format('select public.registar_toma(%L,%L)', med, to_char(now(),'YYYY-MM-DD') || ' 08:00'), 'doente regista toma de outro');

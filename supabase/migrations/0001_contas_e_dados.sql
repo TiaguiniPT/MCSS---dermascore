@@ -60,7 +60,7 @@ create table dermascore.avaliacoes(
   id uuid primary key default gen_random_uuid(),
   doente_id uuid not null references dermascore.doentes(id) on delete cascade,
   data date not null,
-  total numeric not null,
+  total numeric,                -- vazio só no UAS7 com menos de 4 dias preenchidos
   sub jsonb not null,
   detail jsonb not null,
   nota text not null default '',
@@ -188,12 +188,12 @@ begin
   then perform dermascore.anotar(p, p_doente, 'Consultou a ficha clínica'); end if;
 end $$;
 
--- O detalhe das escalas só pode ter números e sim/não: nada de texto que o browser do médico interprete.
+-- O detalhe das escalas só pode ter números, sim/não e vazios: nada de texto que o browser do médico interprete.
 create function dermascore.so_numeros(j jsonb) returns boolean language plpgsql immutable set search_path = '' as $$
 declare k text; v jsonb;
 begin
   case jsonb_typeof(j)
-    when 'number','boolean' then return true;
+    when 'number','boolean','null' then return true;
     when 'array' then
       for v in select * from jsonb_array_elements(j) loop if not dermascore.so_numeros(v) then return false; end if; end loop;
       return true;
@@ -205,13 +205,32 @@ begin
   end case;
 end $$;
 
+create function dermascore.num(n numeric) returns text language sql immutable set search_path = '' as
+$$ select replace(trim_scale(n)::text, '.', ',') $$;
+
+-- UAS7: quantos dias têm as duas respostas. Nas outras escalas não se aplica (null).
+create function dermascore.dias(p_sc text, p_detail jsonb) returns int language sql immutable set search_path = '' as $$
+  select case when p_sc = 'UAS7' then (select count(*)::int from jsonb_array_elements(p_detail->'days') d
+    where jsonb_typeof(d->0) = 'number' and jsonb_typeof(d->1) = 'number') end;
+$$;
+
+create function dermascore.pontuacao(p_total numeric, p_dias int) returns text language sql immutable set search_path = '' as $$
+  select case when p_total is null then 'sem pontuação' when p_dias < 7 then '≈ ' || dermascore.num(p_total) else dermascore.num(p_total) end
+    || case when p_dias < 7 then ', ' || p_dias || ' de 7 dias' else '' end;
+$$;
+
 create function dermascore.valida_escala(p_sc text, p_total numeric, p_sub jsonb, p_detail jsonb, p_nota text) returns void
 language plpgsql immutable set search_path = '' as $$
 declare k text; v jsonb; mx numeric := case p_sc when 'PDAI' then 250 when 'PASI' then 72 when 'EASI' then 72 when 'SALT' then 100 when 'UAS7' then 42 else 10000 end;
 begin
-  if p_total is null or p_total < 0 or p_total > mx then raise exception 'Pontuação fora dos limites da escala.'; end if;
   if p_detail is null or jsonb_typeof(p_detail) <> 'object' or length(p_detail::text) > 8000 or not dermascore.so_numeros(p_detail)
   then raise exception 'Formulário da escala inválido.'; end if;
+  if p_sc = 'UAS7' then
+    if jsonb_typeof(p_detail->'days') is distinct from 'array' or jsonb_array_length(p_detail->'days') <> 7 then raise exception 'Formulário da escala inválido.'; end if;
+  elsif p_detail::text ~ 'null' then raise exception 'Formulário da escala inválido.'; end if;
+  -- Semana com menos de 4 dias não tem pontuação; em todos os outros casos é obrigatória.
+  if (p_total is null) <> (coalesce(dermascore.dias(p_sc, p_detail), 7) < 4) or p_total < 0 or p_total > mx
+  then raise exception 'Pontuação fora dos limites da escala.'; end if;
   if p_sub is null or jsonb_typeof(p_sub) <> 'object' or length(p_sub::text) > 2000 then raise exception 'Formulário da escala inválido.'; end if;
   for k, v in select * from jsonb_each(p_sub) loop
     if k ~ '[<>&"'']' or jsonb_typeof(v) <> 'number' then raise exception 'Formulário da escala inválido.'; end if;
@@ -248,9 +267,6 @@ end $$;
 create function dermascore.com_fotos(n int) returns text language sql immutable set search_path = '' as
 $$ select case when n = 0 then '' when n = 1 then ' com 1 fotografia' else ' com ' || n || ' fotografias' end $$;
 
-create function dermascore.num(n numeric) returns text language sql immutable set search_path = '' as
-$$ select replace(trim_scale(n)::text, '.', ',') $$;
-
 create function dermascore.novo_convite(p_papel text, p_nome text, p_doente uuid) returns text language plpgsql set search_path = '' as $$
 declare h text := replace(gen_random_uuid()::text, '-', ''); c text;
 begin
@@ -268,7 +284,7 @@ create function dermascore.monta_ficha(p_doente uuid) returns jsonb language sql
                   when exists(select 1 from dermascore.convites where doente_id = d.id and usado_em is null and expira > now()) then 'convidado'
                   else 'sem conta' end,
     'cons', (select jsonb_build_object('info', c.info, 'fotos', c.fotos, 'ia', c.ia) from dermascore.consentimentos c where c.doente_id = d.id),
-    'ass', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'date', a.data, 'total', a.total, 'sub', a.sub, 'detail', a.detail,
+    'ass', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'date', a.data, 'total', a.total, 'days', dermascore.dias(d.sc, a.detail), 'sub', a.sub, 'detail', a.detail,
               'note', a.nota, 'origem', a.origem, 'status', a.estado,
               'fotos', coalesce((select jsonb_agg(f.id order by f.ordem) from dermascore.fotos f where f.avaliacao_id = a.id), '[]'::jsonb))
               order by a.data, a.criado_em) from dermascore.avaliacoes a where a.doente_id = d.id), '[]'::jsonb),
@@ -336,7 +352,7 @@ declare p dermascore.perfis := dermascore.eu_perfil(); r jsonb;
 begin
   if p.papel <> 'medico' then raise exception 'Só para médicos.'; end if;
   select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'nome', d.nome, 'nasc', d.nasc, 'dx', d.dx, 'sc', d.sc, 'proc', d.proc, 'utente', d.utente,
-     'ass', coalesce((select jsonb_agg(jsonb_build_object('date', a.data, 'total', a.total, 'status', a.estado) order by a.data, a.criado_em)
+     'ass', coalesce((select jsonb_agg(jsonb_build_object('date', a.data, 'total', a.total, 'days', dermascore.dias(d.sc, a.detail), 'status', a.estado) order by a.data, a.criado_em)
               from dermascore.avaliacoes a where a.doente_id = d.id), '[]'::jsonb),
      'meds', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'freq', m.freq, 'hora', m.hora, 'dia', m.dia, 'inicio', m.inicio, 'fim', m.fim, 'ativo', m.ativo,
               'tomas', coalesce((select jsonb_agg(t.quando) from dermascore.tomas t where t.medicamento_id = m.id and t.quando >= (dermascore.hoje() - 8)::text), '[]'::jsonb)))
@@ -398,7 +414,7 @@ begin
     validado_por = p.user_id, original = jsonb_build_object('data', a.data, 'total', a.total, 'sub', a.sub, 'detail', a.detail, 'nota', a.nota)
   where id = a.id;
   perform dermascore.guarda_fotos(a.doente_id, a.id, p_fotos);
-  perform dermascore.anotar(p, a.doente_id, format('Validou a autoavaliação (%s %s)', s, dermascore.num(p_total)));
+  perform dermascore.anotar(p, a.doente_id, format('Validou a autoavaliação (%s %s)', s, dermascore.pontuacao(p_total, dermascore.dias(s, p_detail))));
   return dermascore.monta_ficha(a.doente_id);
 end $$;
 
@@ -463,7 +479,7 @@ begin
   insert into dermascore.avaliacoes(doente_id, data, total, sub, detail, nota, origem, estado, autor)
   values (p_doente, p_data, p_total, p_sub, p_detail, coalesce(p_nota,''), p.papel, case p.papel when 'medico' then 'validada' else 'pendente' end, p.user_id) returning id into a;
   n := dermascore.guarda_fotos(p_doente, a, p_fotos);
-  perform dermascore.anotar(p, p_doente, case p.papel when 'medico' then format('Registou avaliação %s (%s)', s, dermascore.num(p_total)) else 'Enviou uma autoavaliação' end || dermascore.com_fotos(n));
+  perform dermascore.anotar(p, p_doente, case p.papel when 'medico' then format('Registou avaliação %s (%s)', s, dermascore.pontuacao(p_total, dermascore.dias(s, p_detail))) else 'Enviou uma autoavaliação' end || dermascore.com_fotos(n));
   return dermascore.monta_ficha(p_doente);
 end $$;
 
