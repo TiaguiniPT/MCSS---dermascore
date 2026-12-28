@@ -4,7 +4,7 @@
 1. Criar um projeto em [supabase.com](https://supabase.com), numa região da UE (por exemplo, Frankfurt).
 2. No **SQL Editor**, correr `migrations/0001_contas_e_dados.sql` e depois `testes/acessos.sql`. Os testes acabam sem erro e não deixam dados.
 3. Em **Authentication**:
-   - pôr o endereço da app em *Site URL* e em *Redirect URLs*;
+   - pôr o endereço da app em *Site URL* e em *Redirect URLs* (na Vercel, `https://NOME.vercel.app/`; durante a mudança, manter também o antigo);
    - pôr a palavra-passe mínima em 10 caracteres;
    - para testes, desligar *Confirm email*. O email de origem do Supabase só envia para membros da equipa do projeto; para confirmar emails e recuperar palavras-passe de outras pessoas é preciso ligar um serviço de email (SMTP).
 4. Preencher `DermaScore_PWA/config.js` com o *Project URL* e a chave *publishable*. Estes dois valores são públicos. A chave *secret*/*service_role* e a palavra-passe da base de dados nunca entram no repositório.
