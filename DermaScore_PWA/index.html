@@ -324,6 +324,9 @@ function emptyDetail(sc){
  if(sc==="IHS4")return{n:0,a:0,t:0};
  if(sc==="UAS7")return{days:Array.from({length:7},()=>[0,0])};
 }
+/* Autoavaliação: no UAS7 os dias começam por responder, para não confundir "por preencher" com "sem sintomas" */
+function blankLay(sc){const d=emptyDetail(sc);if(sc==="UAS7")d.days=d.days.map(()=>[null,null]);return d;}
+const missingDays=e=>e.sc==="UAS7"?e.detail.days.filter(x=>x.includes(null)).length:0;
 function weights(sc,d){if(sc==="EASI"&&d.child)return{cabeca:.2,sup:.2,tronco:.3,inf:.3};return{cabeca:.1,sup:.2,tronco:.3,inf:.4};}
 function compute(sc,d){
  if(sc==="PDAI"){const pele=Object.values(d.skin).reduce((a,b)=>a+b,0),muc=Object.values(d.muc).reduce((a,b)=>a+b,0),dano=Object.values(d.dmg).reduce((a,b)=>a+b,0)+d.couroDmg;
@@ -644,6 +647,8 @@ function editorHTML(){
   h+=`<div class="card" style="overflow:auto"><table><caption class="small muted" style="text-align:left;caption-side:bottom;padding-top:6px">${lay?"Preencha um dia de cada vez, durante 7 dias seguidos.":"UAS7 = soma dos 7 dias; só é interpretável com a semana completa."}</caption><tr><th>Dia</th><th>${lay?"Borbulhas / pápulas nas 24 h":"Pápulas (24 h)"}</th><th>${lay?"Comichão":"Prurido"}</th></tr>
   ${d.days.map((x,i)=>`<tr><td><b>${i+1}</b></td><td>${seg(`days.${i}.0`,x[0],4,W.map((t,j)=>`${j} · ${t}`))}</td><td>${seg(`days.${i}.1`,x[1],4,I.map((t,j)=>`${j} · ${t}`))}</td></tr>`).join("")}</table></div>`;
  }
+ const falta=missingDays(e);
+ if(falta)return h+`<div class="score"><div><div class="small muted">${S.nome} (0–${S.max})</div><div class="big">—</div></div><div class="small muted">Falta${falta>1?"m":""} ${falta} dia${falta>1?"s":""} por preencher. A pontuação aparece quando a semana estiver completa.</div></div>`;
  const r=compute(sc,d),b=band(sc,r.total);
  h+=`<div class="score"><div><div class="small muted">${S.nome}${S.max?` (0–${S.max})`:""}</div><div class="big">${String(r.total).replace(".",",")}</div></div><span class="pill c-${b.cls}">${b.label}</span>
  <div class="small muted">${Object.entries(r.sub).map(([k,v])=>`${k}: ${String(v).replace(".",",")}`).join(" · ")}</div></div>`;
@@ -679,7 +684,7 @@ function alerts(pid){
    else if(red>=0.5)out.push({t:"good",tab:"aval",m:`Resposta ${SCALES[sc].nome} 50: redução de ${Math.round(red*100)}% face à avaliação inicial.`});}
  }
  const mi=missed7(pid);
- if(mi.length){const g={};mi.forEach(x=>{const k=`${x.m.nome} ${x.m.dose}`;g[k]=(g[k]||0)+1;});
+ if(mi.length){const g={};mi.forEach(x=>{const k=esc(`${x.m.nome} ${x.m.dose}`);g[k]=(g[k]||0)+1;});
   out.push({t:"warn",tab:"med",m:`Tomas esquecidas nos últimos 7 dias: ${Object.entries(g).map(([k,n])=>`<b>${k}</b> (${n})`).join(", ")}.`});}
  return out;
 }
@@ -692,7 +697,7 @@ function plistItems(){
  const list=matches(UI.q);
  if(!list.length)return`<div class="small muted" style="padding:14px 10px">Nenhum doente encontrado para “${esc(UI.q)}”.</div>`;
  return list.map(q=>{const l=sorted(q.id),last=l[l.length-1],b=last?band(q.sc,last.total):null,al=alerts(q.id).some(a=>a.t!=="good");
-  return `<div class="pt ${q.id===UI.pid?"act":""}" data-pid="${q.id}"><div class="av">${ini(q.nome)}</div><div style="min-width:0;flex:1"><div class="nm">${q.nome}</div><div class="pid">Nº processo ${q.proc}</div><div class="dx">${q.dx} · ${SCALES[q.sc].nome}${b?` <span class="pill c-${b.cls}" style="font-size:10.5px">${nf(last.total)}</span>`:""}</div></div>${al?'<span class="dot" title="Alerta"></span>':""}</div>`}).join("");
+  return `<div class="pt ${q.id===UI.pid?"act":""}" data-pid="${q.id}"><div class="av">${esc(ini(q.nome))}</div><div style="min-width:0;flex:1"><div class="nm">${esc(q.nome)}</div><div class="pid">Nº processo ${q.proc}</div><div class="dx">${q.dx} · ${SCALES[q.sc].nome}${b?` <span class="pill c-${b.cls}" style="font-size:10.5px">${nf(last.total)}</span>`:""}</div></div>${al?'<span class="dot" title="Alerta"></span>':""}</div>`}).join("");
 }
 function viewMedico(){
  const p=P(UI.pid);
@@ -702,7 +707,7 @@ function viewMedico(){
   <div style="padding:12px 10px 0;border-top:1px solid var(--line);margin-top:10px"><div class="small muted">Pesquise por nome, nº de processo ou nº de utente. Dados fictícios de demonstração.</div><button class="btn sm" style="margin-top:8px" data-act="reset">Repor dados de demonstração</button></div></div>`;
  let main="";
  if(UI.view==="editor"){
-  main=`<div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${UI.ed.reviewId?"Rever autoavaliação":"Nova avaliação"} · ${SCALES[p.sc].nome}</h2><div class="small muted">${p.nome} · Nº ${p.proc} · ${p.dx} · ${SCALES[p.sc].longo}</div></div>
+  main=`<div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${UI.ed.reviewId?"Rever autoavaliação":"Nova avaliação"} · ${SCALES[p.sc].nome}</h2><div class="small muted">${esc(p.nome)} · Nº ${p.proc} · ${p.dx} · ${SCALES[p.sc].longo}</div></div>
   <div class="row"><label class="small">Data <input type="date" id="edDate" value="${UI.ed.date}"></label></div></div></div>
   ${UI.ed.reviewId&&UI.ed.photos.length?`<div class="card"><h3>Fotografias enviadas pelo doente <span class="tag">${UI.ed.photos.length}</span></h3><div class="small muted" style="margin:-6px 0 10px">Use-as para confirmar ou corrigir a pontuação zona a zona. Clique para ampliar.</div><div class="phgrid big">${UI.ed.photos.map((s,i)=>`<div class="ph"><img src="${s}" data-phed="${i}" alt="Fotografia ${i+1}"></div>`).join("")}</div>${UI.ed.note?`<div style="margin-top:10px">“${esc(UI.ed.note)}”</div>`:""}</div>`:""}
   ${aiBox()}
@@ -711,7 +716,7 @@ function viewMedico(){
  }else{
   const al=alerts(UI.pid),S=SCALES[p.sc];
   const nPend=DB.ass[p.id].filter(a=>a.status==="pendente").length,nMiss=missed7(p.id).length;
-  main=`<div class="card"><div class="phead"><div class="row" style="gap:16px"><div class="av">${ini(p.nome)}</div><div><h1>${p.nome}</h1><div class="muted">${p.idade} anos · ${p.dx} · escala <b>${S.nome}</b></div><div class="pid" style="font-size:13px;margin-top:2px">Nº processo ${p.proc} · Nº utente ${fmtUt(p.utente)}</div>${consChips(p)}</div></div>
+  main=`<div class="card"><div class="phead"><div class="row" style="gap:16px"><div class="av">${esc(ini(p.nome))}</div><div><h1>${esc(p.nome)}</h1><div class="muted">${p.idade} anos · ${p.dx} · escala <b>${S.nome}</b></div><div class="pid" style="font-size:13px;margin-top:2px">Nº processo ${p.proc} · Nº utente ${fmtUt(p.utente)}</div>${consChips(p)}</div></div>
   <div class="row"><button class="btn pri" data-act="new">+ Nova avaliação</button><button class="btn" data-act="fhirAll">Exportar FHIR</button></div></div>
   ${al.map(a=>alertHTML(a,true)).join("")}</div>
   <div class="segc">${[["aval","Avaliações",nPend],["med","Medicação",nMiss],["sug","Sugestões",0],["priv","Privacidade",DB.cons[p.id]?0:1]].map(([k,l,n])=>`<button class="${UI.tab===k?"act":""}" data-tab="${k}">${l}${bdg(n)}</button>`).join("")}</div>
@@ -978,8 +983,8 @@ function viewDoente(){
  const p=P(UI.patientAs),l=sorted(p.id),T=today();
  const dosesT=dosesRange(p.id,T,T),late=dosesT.filter(x=>x.st==="agora"||x.st==="esquecida");
  const nSug=(DB.sug[p.id]||[]).length;
- let h=`<div class="row" style="justify-content:flex-end;margin-bottom:8px"><label class="small muted">Demonstração: entrar como <select id="asSel" style="width:auto;margin-left:6px">${DB.patients.map(q=>`<option value="${q.id}" ${q.id===p.id?"selected":""}>${q.nome} (${q.dx})</option>`).join("")}</select></label></div>`;
- h+=`<div class="hero"><div class="eyebrow">Nº utente ${fmtUt(p.utente)}</div><h1>Olá, ${p.nome.split(" ")[0]}.</h1><p>Aqui pode acompanhar a sua medicação, avaliar a sua pele e falar com o seu médico.</p>
+ let h=`<div class="row" style="justify-content:flex-end;margin-bottom:8px"><label class="small muted">Demonstração: entrar como <select id="asSel" style="width:auto;margin-left:6px">${DB.patients.map(q=>`<option value="${q.id}" ${q.id===p.id?"selected":""}>${esc(q.nome)} (${q.dx})</option>`).join("")}</select></label></div>`;
+ h+=`<div class="hero"><div class="eyebrow">Nº utente ${fmtUt(p.utente)}</div><h1>Olá, ${esc(p.nome.split(" ")[0])}.</h1><p>Aqui pode acompanhar a sua medicação, avaliar a sua pele e falar com o seu médico.</p>
  <div class="kv"><div><div class="small muted">A sua doença</div><b>${p.dx}</b></div><div><div class="small muted">Tomas de hoje</div><b>${dosesT.filter(x=>x.st==="tomada").length} de ${dosesT.length}</b></div><div><div class="small muted">Estado na última avaliação</div>${l.length?`<span class="pill c-${band(p.sc,l[l.length-1].total).cls}">${band(p.sc,l[l.length-1].total).label}</span>`:"—"}</div></div></div>`;
  if(!DB.cons[p.id])return h+ptGate(p);
  h+=`<div class="segc">${[["hoje","Hoje",late.length],["aval","Avaliar a pele",0],["sug","Recomendações",0],["priv","Privacidade",0]].map(([k,lb,n])=>`<button class="${UI.ptab===k?"act":""}" data-ptab="${k}">${lb}${bdg(n)}</button>`).join("")}</div>`;
@@ -993,7 +998,7 @@ function viewDoente(){
  if(UI.ptab==="aval"){
   if(UI.sent){h+=`<div class="card done"><div class="ck"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>Enviado ao seu médico</h2><p class="muted" style="max-width:560px;margin:0 auto 18px">Obrigado! A sua avaliação foi enviada ao seu médico, que a vai rever. Se piorar muito ou tiver febre, dor intensa ou dificuldade em comer ou beber, contacte o seu médico ou ligue para o SNS 24 (808 24 24 24).</p><button class="btn pri" data-act="again">Fazer nova avaliação</button></div>`;}
   else{
-   if(!UI.ed||UI.ed.pid!==p.id||!UI.ed.lay)UI.ed={pid:p.id,sc:p.sc,detail:emptyDetail(p.sc),lay:true,photos:[],note:"",date:today()};
+   if(!UI.ed||UI.ed.pid!==p.id||!UI.ed.lay)UI.ed={pid:p.id,sc:p.sc,detail:blankLay(p.sc),lay:true,photos:[],note:"",date:today()};
    h+=`<div id="editor">${editorHTML()}</div>${photoBox()}<div class="row"><button class="btn pri" data-act="send">Enviar ao meu médico</button><span class="small muted">A pontuação é uma ajuda; não substitui a consulta.</span></div>`;
   }
   if(l.length)h+=`<div class="card" style="margin-top:18px;max-width:760px"><h3>O seu historial</h3>${chart(p.id)}</div>`;
@@ -1063,6 +1068,8 @@ function render(){
  const q=document.getElementById("q");if(q){q.oninput=ev=>{UI.q=ev.target.value;document.getElementById("plistItems").innerHTML=plistItems();};
   q.onkeydown=ev=>{if(ev.key==="Enter"){const m=matches(UI.q);if(m.length===1){if(UI.pid!==m[0].id){UI.tab="aval";logEv(m[0].id,WHO_DOC,"Consultou a ficha clínica");save();}UI.pid=m[0].id;UI.mlist=false;UI.view="list";UI.ed=null;render();}}};}
 }
+/* Doente: envia a autoavaliação ao médico */
+function sendSelf(){const e2=UI.ed,r=compute(e2.sc,e2.detail);logEv(e2.pid,WHO_PT,`Enviou uma autoavaliação${e2.photos.length?` com ${e2.photos.length} fotografia${e2.photos.length>1?"s":""}`:""}`);DB.ass[e2.pid].push({id:Math.random().toString(36).slice(2),date:today(),total:r.total,sub:r.sub,origin:"Doente",status:"pendente",detail:e2.detail,photos:e2.photos,note:e2.note});save();UI.sent=true;UI.ed=null;render();window.scrollTo(0,0);}
 function rerenderEditor(){const el=document.getElementById("editor");if(el)el.innerHTML=editorHTML();}
 function readPhotos(files){
  keepNote();UI.ed.phErr="";const fs=[...files];let left=fs.length;if(!left)return;
@@ -1102,6 +1109,7 @@ document.getElementById("modal").onclick=e=>{
   const l=DB.meds[UI.pid]=DB.meds[UI.pid]||[];
   if(t.dataset.id){Object.assign(l.find(x=>x.id===t.dataset.id),m);}else{const nm={id:uid(),ativo:true,...m};l.push(nm);DB.tomas[nm.id]=[];}
   save();closeModal();render();}
+ if(t.dataset.act==="sendZero"){closeModal();sendSelf();return;}
  if(t.dataset.act==="delPhOk"){const p=P(UI.patientAs);let n=0;DB.ass[p.id].forEach(a=>{n+=a.photos.length;a.photos=[];});logEv(p.id,WHO_PT,`Apagou as suas fotografias (${n})`);save();closeModal();render();toast("Fotografias apagadas.");return;}
  if(t.dataset.act==="ptSave"){
   const nome=g("n_nome").trim().replace(/\s+/g," "),nasc=g("n_nasc"),dx=g("n_dx"),proc=g("n_proc").replace(/\D/g,""),ut=g("n_ut").replace(/\D/g,""),err=m=>document.getElementById("n_err").textContent=m;
@@ -1148,7 +1156,10 @@ document.getElementById("app").addEventListener("click",e=>{
   else DB.ass[e2.pid].push({id:Math.random().toString(36).slice(2),date:e2.date,total:r.total,sub:r.sub,origin:"Médico",status:"validada",detail:e2.detail,photos:e2.photos,note:e2.note,ai:aiRec});
   UI.ai=null;
   save();UI.view="list";UI.ed=null;render();window.scrollTo(0,0);}
- if(act==="send"){keepNote();const e2=UI.ed,r=compute(e2.sc,e2.detail);logEv(e2.pid,WHO_PT,`Enviou uma autoavaliação${e2.photos.length?` com ${e2.photos.length} fotografia${e2.photos.length>1?"s":""}`:""}`);DB.ass[e2.pid].push({id:Math.random().toString(36).slice(2),date:today(),total:r.total,sub:r.sub,origin:"Doente",status:"pendente",detail:e2.detail,photos:e2.photos,note:e2.note});save();UI.sent=true;UI.ed=null;render();window.scrollTo(0,0);}
+ if(act==="send"){keepNote();const falta=missingDays(UI.ed);
+  if(falta){toast(`Falta${falta>1?"m":""} ${falta} dia${falta>1?"s":""} por preencher. Se num dia não teve nada, escolha “Nenhuma” nas duas perguntas.`);return;}
+  if(UI.ed.sc!=="UAS7"&&compute(UI.ed.sc,UI.ed.detail).total===0){openModal(`<h2>Não tem nenhuma lesão?</h2><p>A sua avaliação dá <b>0 pontos</b>, ou seja, pele sem sinais da doença. Se tem lesões, volte atrás e confirme que preencheu cada zona afetada por completo.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Voltar e preencher</button><button class="btn pri" data-act="sendZero">Não tenho lesões, enviar</button></div>`);return;}
+  sendSelf();}
  if(act==="again"){UI.sent=false;UI.ed=null;render();}
  if(act==="fhirAll"){const p=P(UI.pid);logEv(p.id,WHO_DOC,"Exportou a ficha completa em HL7 FHIR");save();showFHIR({resourceType:"Bundle",type:"collection",entry:[{resource:{resourceType:"Patient",id:p.id,identifier:[{type:{text:"Nº processo"},value:p.proc},{type:{text:"Nº utente SNS"},value:p.utente}],name:[{text:p.nome}]}},...sorted(p.id).map(a=>({resource:fhir(p.id,a)})),...sorted(p.id).flatMap(a=>a.photos.map((src,j)=>({resource:{resourceType:"Media",id:`${a.id}-f${j+1}`,status:"completed",type:{text:"Fotografia clínica"},subject:{reference:`Patient/${p.id}`},createdDateTime:a.date,content:{contentType:"image/jpeg",size:Math.round((src.length-src.indexOf(",")-1)*3/4),title:`Fotografia ${j+1} da avaliação de ${fmt(a.date)} (imagem enviada à parte)`}}}))),...(DB.meds[p.id]||[]).map(m=>({resource:{resourceType:"MedicationStatement",id:m.id,status:m.ativo===false?"on-hold":"active",medicationCodeableConcept:{text:`${m.nome} ${m.dose}`},subject:{reference:`Patient/${p.id}`},effectivePeriod:{start:m.inicio,end:m.fim||undefined},dosage:[{text:posologia(m),route:{text:m.via},patientInstruction:m.desc}]}}))]});}
  if(act==="reset"){DB=seed();save();UI.pid="p1";UI.view="list";UI.ed=null;UI.tab="aval";UI.q="";render();}
