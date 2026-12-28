@@ -49,7 +49,6 @@ Cada alteração à app atualiza o CLAUDE.md no mesmo pull request, se mudar a e
 
 ## Estado atual (28 de dezembro de 2026)
 - Publicado em https://mcss-dermascore.vercel.app/, com contas de médico e doente num projeto Supabase de testes.
-- Novo design no pull request 5, por aceitar.
 - Falta:
   - Recuperação de palavra-passe por email: nunca testada, faltam os Redirect URLs e o serviço de email (SMTP).
   - Confirmação de email, desligada durante os testes.
