@@ -117,6 +117,10 @@ begin
   perform pg_temp.certo(f->'cons'->>'tomas' = 'false' and f->'cons'->'fotos' = 'null' and f->'meds'->0->'tomas' = '[]', 'a lista respeita as escolhas');
   perform pg_temp.recusa(format('select public.guardar_avaliacao(%L,current_date,4,''{}'',%L,'''',%L)', d1, det, foto), 'médico junta fotografias sem autorização');
   perform pg_temp.entra(u1); perform public.autorizar_fotos(true); perform public.guardar_avaliacao(null, null, 4, '{}', det, 'com foto', foto);
+  perform pg_temp.recusa(format('select public.guardar_avaliacao(null,null,0,''{}'',%L,'''',null)', det || '{"falta":{"pct_dir":1}}'), 'pergunta por responder conta como zero');
+  perform pg_temp.recusa(format('select public.guardar_avaliacao(null,null,null,''{}'',%L,'''',null)', det), 'avaliação completa sem pontuação');
+  f := public.guardar_avaliacao(null, null, null, '{}', det || '{"falta":{"pct_dir":1}}', 'incompleta', null);
+  perform pg_temp.certo((select x->'total' = 'null' and x->'detail' ? 'falta' from jsonb_array_elements(f->'ass') x where x->>'note' = 'incompleta'), 'guarda o que ficou por responder, sem pontuação');
   a3 := (select (x->>'id')::uuid from jsonb_array_elements(public.ficha()->'ass') x where x->>'note' = 'com foto'); perform public.autorizar_fotos(false);
   perform pg_temp.entra(m1); perform public.validar_avaliacao(a3, current_date, 4, '{}', det, '', '[]');
   perform pg_temp.entra(u1); perform public.autorizar_fotos(true); perform public.partilhar_tomas(true);

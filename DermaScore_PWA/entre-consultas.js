@@ -57,8 +57,24 @@ function respondida(e,s){
  return true;
 }
 function passoAtual(e){const l=passos(e),i=Math.max(0,l.findIndex(s=>s.k===e.pk));return{l,i,s:l[i]};}
-/* Não deixa saltar para o fim com perguntas por responder */
-const falta=(e,l)=>l.find(s=>!respondida(e,s));
+/* As perguntas saltadas seguem em detail.falta. Nunca contam como zero: sem elas não há pontuação (ver compute) */
+const chave=k=>k.replace(/\./g,"_");
+function comFalta(e){
+ const{falta,...d}=e.detail;if(e.sc==="UAS7")return d;
+ const f=passos(e).filter(s=>!respondida(e,s)).map(s=>[chave(s.k),1]);
+ return f.length?{...d,falta:Object.fromEntries(f)}:d;
+}
+const tudoPorResponder=e=>e.sc!=="UAS7"&&passos(e).every(s=>["fotos","fim"].includes(s.tipo)||!respondida(e,s));
+/* O que o doente deixou por responder, em texto, para o médico */
+function faltaLista(pid,sc,d){
+ if(!d||!d.falta)return[];
+ const pz=[...pdaiPele(),...pdaiMuc()].map(x=>x[0]).concat(REG_GROUPS.map(x=>"reg."+x[0]));
+ return passos({pid,sc,detail:d,pz,rs:{}}).filter(s=>d.falta[chave(s.k)]).map(s=>(s.sob?s.sob+": ":"")+s.t);
+}
+function faltaHTML(pid,sc,d){
+ const l=faltaLista(pid,sc,d);if(!l.length)return"";
+ return `<div class="alert warn falta"><span class="ai">!</span><div><b>${l.length===1?"O doente deixou uma pergunta por responder":`O doente deixou ${l.length} perguntas por responder`}</b><ul>${l.map(x=>`<li>${x}</li>`).join("")}</ul></div></div>`;
+}
 function mudaModo(f){return `<button class="linkb" data-ps="modo|${f?"form":"passos"}">${f?"Ver tudo num só ecrã":"Responder uma pergunta de cada vez"}</button>`;}
 function passosHTML(){
  const e=UI.ed,{l,i,s}=passoAtual(e),ok=respondida(e,s),v=["op","pct","num"].includes(s.tipo)?lePath(e.detail,s.k):null;
@@ -76,13 +92,13 @@ function passosHTML(){
  if(s.tipo==="dia")c=`<div class="pdias">${e.detail.days.map((x,j)=>{const fut=futureDay(e,j),f=diaOk(x),meio=!f&&x.some(y=>y!==null);return `<button class="opt${f?" feito":""}" data-ps="d|${j}" ${fut?"disabled":""}><span><b class="dn">Dia ${j+1}</b><span class="small">${fmt(dayDate(e,j)).slice(0,5)}</span></span><span class="small de">${fut?"Ainda não chegou":f?`${IC.sim} Preenchido`:meio?"Falta uma resposta":"Por preencher"}</span></button>`;}).join("")}</div>
   <label class="fld" style="max-width:260px"><span>O dia 1 foi em</span><input type="date" id="edIni" value="${e.ini}" max="${today()}"></label>`;
  if(s.tipo==="fim"){
-  const r=compute(e.sc,e.detail),b=aBand(e.sc,r);
-  c=`<div class="pres"><div><div class="small muted">${SCALES[e.sc].nome}${partial(r)&&r.total!==null?" · estimativa":""}</div><div class="big">${scTxt(r)}</div></div><div><span class="pill c-${b.cls}">${b.label}</span>${daysTag(r)}${partial(r)?`<div class="small muted" style="margin-top:6px">${r.total===null?`Pode enviar assim. A estimativa aparece a partir de ${UAS_MIN} dias.`:"Os dias por preencher não contam como zero."}</div>`:""}</div></div>
-  <ul class="prev">${l.slice(0,-1).map(x=>`<li><div><span class="small muted">${x.sob?x.sob+" · ":""}${x.tipo==="fotos"?"Fotografias e mensagem":x.t}</span><b>${resumo(e,x)}</b></div><button class="btn sm" data-ps="ir|${x.k}" aria-label="Alterar: ${x.t}">Alterar</button></li>`).join("")}</ul>`;
+  const r=compute(e.sc,comFalta(e)),b=aBand(e.sc,r),nf_=l.filter(x=>!respondida(e,x)&&x.tipo!=="dia").length;
+  c=`<div class="pres"><div><div class="small muted">${SCALES[e.sc].nome}${partial(r)&&r.total!==null?" · estimativa":""}</div><div class="big">${scTxt(r)}</div></div><div><span class="pill c-${b.cls}">${b.label}</span>${daysTag(r)}${partial(r)?`<div class="small muted" style="margin-top:6px">${r.total===null?`Pode enviar assim. A estimativa aparece a partir de ${UAS_MIN} dias.`:"Os dias por preencher não contam como zero."}</div>`:""}${nf_?`<div class="small muted" style="margin-top:6px">${nf_===1?"Falta 1 resposta":`Faltam ${nf_} respostas`}. Pode enviar assim: o seu médico vê o que ficou por responder${r.total===null?", e a avaliação segue sem pontuação":""}.</div>`:""}</div></div>
+  <ul class="prev">${l.slice(0,-1).map(x=>`<li><div><span class="small muted">${x.sob?x.sob+" · ":""}${x.tipo==="fotos"?"Fotografias e mensagem":x.t}</span><b class="${respondida(e,x)?"":"pfalta"}">${resumo(e,x)}</b></div><button class="btn sm" data-ps="ir|${x.k}" aria-label="${respondida(e,x)?"Alterar":"Responder"}: ${x.t}">${respondida(e,x)?"Alterar":"Responder"}</button></li>`).join("")}</ul>`;
  }
  const cab=`<div class="ptop"><div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="${tot}" aria-valuenow="${n}" aria-label="Progresso da avaliação"><i style="width:${Math.round(100*n/tot)}%"></i></div><span class="small muted">${dia&&s.k==="dia"?`${e.detail.days.filter(diaOk).length} de 7 dias preenchidos`:s.uas?`Pergunta ${n} de 2`:`Passo ${n} de ${tot}`}</span></div>
-  ${s.sob?`<div class="eyebrow">${s.sob}</div>`:""}<h2 id="pq" tabindex="-1">${s.t}</h2>${s.d?`<p class="muted" style="margin:0 0 14px">${s.d}</p>`:""}`;
- const nav=`<div class="pnav">${i?`<button class="btn" data-ps="ant">Anterior</button>`:"<span></span>"}${s.tipo==="fim"?`<button class="btn pri" data-act="send">Enviar ao meu médico</button>`:`<button class="btn pri" data-ps="seg" ${ok?"":"disabled"}>${s.uas===2?"Guardar o dia":s.k==="dia"?"Rever e enviar":s.tipo==="fotos"&&!e.photos.length&&!e.note?"Continuar sem fotografias":"Continuar"}</button>`}</div>`;
+  ${s.sob?`<div class="eyebrow">${s.sob}</div>`:""}<h2 id="pq" tabindex="-1">${s.t}</h2>${s.d?`<p class="muted" style="margin:0 0 14px">${s.d}</p>`:""}${["fotos","fim"].includes(s.tipo)?"":`<button class="btn pfot" data-ps="fot">${IC_FOTO}Ir já para as fotografias</button>`}`;
+ const nav=`<div class="pnav">${i?`<button class="btn" data-ps="ant">Anterior</button>`:"<span></span>"}${s.tipo==="fim"?`<button class="btn pri" data-act="send">Enviar ao meu médico</button>`:`<button class="btn${ok?" pri":""}" data-ps="seg">${!ok?"Saltar esta pergunta":s.uas===2?"Guardar o dia":s.k==="dia"?"Rever e enviar":s.tipo==="fotos"&&!e.photos.length&&!e.note?"Continuar sem fotografias":"Continuar"}</button>`}</div>`;
  return `<div id="pas">${s.tipo==="fotos"?`<div class="card pas">${cab}</div>${photoBox()}<div class="card pas pfix">${nav}</div>`:`<div class="card pas">${cab}${c}${nav}</div>`}<div class="pmodo">${mudaModo(true)}${s.tipo==="fim"?`<span class="small muted">A pontuação é uma ajuda; não substitui a consulta.</span>`:""}</div></div>`;
 }
 function resumo(e,s){
@@ -114,7 +130,7 @@ function passoCorpo(forma){
 }
 function passoClique(a){
  const[k,x,y]=a.split("|");
- if(k==="modo"){keepNote();try{localStorage.setItem(PMODO,x);}catch(e){}if(UI.ed&&x==="passos"){UI.ed.pz=[...new Set([...UI.ed.pz,...zonasDe(UI.ed.sc,UI.ed.detail)])];UI.ed.pk=null;}renderKeep();return;}
+ if(k==="modo"){keepNote();try{localStorage.setItem(PMODO,x);}catch(e){}if(UI.ed)delete UI.ed.detail.falta;if(UI.ed&&x==="passos"){UI.ed.pz=[...new Set([...UI.ed.pz,...zonasDe(UI.ed.sc,UI.ed.detail)])];UI.ed.pk=null;}renderKeep();return;}
  keepNote();const e=UI.ed,{l,i,s}=passoAtual(e);let foco=true;
  if(k==="r"){setPath(e.detail,x,x==="child"?y==="1":+y);e.rs[x]=1;foco=false;}
  if(k==="c"){setPath(e.detail,x,Math.max(0,lePath(e.detail,x)+ +y));e.rs[x]=1;foco=false;}
@@ -123,10 +139,10 @@ function passoClique(a){
  if(k==="d"){e.dia=+x;e.pk=`days.${x}.0`;}
  if(k==="ant"){if(s.uas===1){e.dia=null;e.pk="dia";}else e.pk=s.k==="fotos"&&e.sc==="UAS7"?"dia":l[i-1].k;}
  if(k==="ir")e.pk=x;
+ if(k==="fot"){e.pk="fotos";e.dia=null;}
  if(k==="seg"){
-  if(!respondida(e,s))return;
   if(s.uas===2||s.k==="dia"){e.pk=s.uas?"dia":"fotos";e.dia=null;}
-  else{const p=l[i+1],f=p.tipo==="fim"&&falta(e,l);e.pk=(f||p).k;}
+  else e.pk=l[i+1].k;
  }
  pasMostra(foco);
 }

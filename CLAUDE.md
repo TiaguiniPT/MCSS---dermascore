@@ -32,7 +32,7 @@ Cada alteração à app atualiza o CLAUDE.md no mesmo pull request, se mudar a e
 - Cada escala indica as fontes em `fontes` (o que prova, publicação, link). Uma fonte só entra depois de se abrir a publicação, ou outra que a cite, e confirmar os valores.
 - No menu, o ecrã principal do médico e o do doente chamam-se «Início», com o ícone de uma casa.
 - As Definições têm uma sub-aba por tema (`DTABS`), com títulos formais. A sessão só termina aí, na sub-aba Conta, e pede sempre confirmação. Não há saída por inatividade. Ao entrar, quem desmarcar "Manter a sessão" sai também ao fechar o separador.
-- A avaliação do doente mostra uma pergunta de cada vez, e o formulário completo continua a um toque. As duas formas preenchem os mesmos dados. Uma pergunta por responder nunca passa a zero sozinha.
+- A avaliação do doente mostra uma pergunta de cada vez, e o formulário completo continua a um toque. As duas formas preenchem os mesmos dados. Qualquer pergunta se pode saltar, e há um atalho para as fotografias. O que ficou por responder segue em `detail.falta`, aparece ao médico e deixa a avaliação sem pontuação: nunca passa a zero sozinho.
 - O aviso de uma toma não mostra o nome do medicamento, a não ser que o doente o escolha. Uma toma esquecida lembra sempre que não se tomam duas doses juntas.
 - As mensagens não servem para urgências: o ecrã diz o prazo de resposta, o SNS 24 e o 112. «A pele piorou» leva à avaliação.
 - O texto escrito por pessoas é sempre escapado antes de entrar no HTML.
@@ -63,7 +63,7 @@ Cada alteração à app atualiza o CLAUDE.md no mesmo pull request, se mudar a e
 - Falta:
   - Mensagens no servidor: só existem na demonstração. Precisam de migração, funções no Supabase e de se decidir quem responde e em que prazo. Sem isso, o separador não aparece na versão com contas.
   - Lembretes com a app fechada: precisam de um serviço de envio (Web Push) e, no iPhone, da app no ecrã principal. Por agora só avisam com a app aberta.
-  - Câmara com contorno: experimentar em telemóveis reais.
+  - Câmara com contorno: já experimentada com uma conta de teste; falta ver noutros modelos de telemóvel.
   - Recuperação de palavra-passe por email: nunca testada, faltam os Redirect URLs e o serviço de email (SMTP).
   - Confirmação de email, desligada durante os testes.
   - Segundo fator para médicos, e decidir se a sessão deve fechar por inatividade antes de haver doentes reais.
