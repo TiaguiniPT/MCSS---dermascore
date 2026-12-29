@@ -151,7 +151,7 @@ window.DermaServidor={
   pede("validar_avaliacao",{p_avaliacao:e.reviewId,p_data:e.date,p_total:r.total,p_sub:r.sub,p_detail:e.detail,p_nota:e.note,p_fotos:fotos},()=>{UI.view="list";UI.ed=null;render();window.scrollTo(0,0);});},
  medicamento(id,m){pede("guardar_medicamento",{p_doente:UI.pid,p_id:id||null,p_med:m},()=>{closeModal();render();});},
  suspender(m){pede("suspender_medicamento",{p_id:m.id,p_ativo:m.ativo===false},render);},
- toma(id,quando){pede("registar_toma",{p_medicamento:id,p_quando:quando},renderKeep);},
+ toma(id,quando){return pede("registar_toma",{p_medicamento:id,p_quando:quando},renderKeep);},
  sugestao(cat,txt){pede("adicionar_sugestao",{p_doente:UI.pid,p_cat:cat,p_txt:txt},render);},
  removerSugestao(id){pede("remover_sugestao",{p_id:id},render);},
  confirmar(fotos){pede("confirmar_informacao",{p_fotos:fotos},()=>{UI.ptab="hoje";render();window.scrollTo(0,0);});},

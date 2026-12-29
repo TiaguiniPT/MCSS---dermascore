@@ -12,6 +12,7 @@ Cada alteração à app atualiza o CLAUDE.md no mesmo pull request, se mudar a e
   - `index.html`: a página e todo o CSS da app.
   - `app.js`: escalas e cálculo (`SCALES`, `compute`), página inicial (`viewInicio`), ecrãs do médico (`viewMedico`), do doente (`viewDoente`) e Definições (`viewDef`), demonstração (`seed`).
   - `inicio-medico.webp` e `inicio-doente.webp`: ecrãs da demonstração usados na página inicial. Refazer quando o design mudar.
+  - `entre-consultas.js`: avaliação pergunta a pergunta (`passos`), câmara com contorno (`camAbre`), lembretes (`lembra`) e mensagens (`ptMsgs`, `tabMsgs`). Carrega antes de `app.js`.
   - `servidor.js`: contas e chamadas ao Supabase. `supabase.js` é a biblioteca oficial, não editar.
   - `config.js`: endereço e chave pública do Supabase. Vazio, a app abre em demonstração, com dados só no browser. Também encaminha o endereço antigo, no GitHub Pages, para a Vercel.
   - `sw.js`: uso sem internet. Um ficheiro novo da app entra na lista `F`, e a versão `C` sobe.
@@ -28,7 +29,12 @@ Cada alteração à app atualiza o CLAUDE.md no mesmo pull request, se mudar a e
 - **Um dia por preencher nunca bloqueia o dashboard semanal e nunca conta como zero.** No UAS7, 4 a 6 dias dão uma estimativa; menos de 4, não há pontuação.
 - Uma autoavaliação em branco não é "sem doença", e fica por validar até o médico a rever.
 - O doente escolhe, nas Definições, se o médico vê as fotografias e o registo das tomas. O filtro é feito no servidor. O que está escondido aparece ao médico como "não partilha", nunca como toma falhada, e nunca é apagado.
+- Cada escala indica as fontes em `fontes` (o que prova, publicação, link). Uma fonte só entra depois de se abrir a publicação, ou outra que a cite, e confirmar os valores.
+- No menu, o ecrã principal do médico e o do doente chamam-se «Início», com o ícone de uma casa.
 - As Definições têm uma sub-aba por tema (`DTABS`), com títulos formais. A sessão só termina aí, na sub-aba Conta, e pede sempre confirmação. Não há saída por inatividade. Ao entrar, quem desmarcar "Manter a sessão" sai também ao fechar o separador.
+- A avaliação do doente mostra uma pergunta de cada vez, e o formulário completo continua a um toque. As duas formas preenchem os mesmos dados. Uma pergunta por responder nunca passa a zero sozinha.
+- O aviso de uma toma não mostra o nome do medicamento, a não ser que o doente o escolha. Uma toma esquecida lembra sempre que não se tomam duas doses juntas.
+- As mensagens não servem para urgências: o ecrã diz o prazo de resposta, o SNS 24 e o 112. «A pele piorou» leva à avaliação.
 - O texto escrito por pessoas é sempre escapado antes de entrar no HTML.
 - O browser só fala com as funções do schema `public`, nunca com as tabelas. Cada função confirma quem pede.
 - As chaves `secret` e `service_role` e a palavra-passe da base de dados nunca entram no repositório.
@@ -52,9 +58,12 @@ Cada alteração à app atualiza o CLAUDE.md no mesmo pull request, se mudar a e
 - Skills, quando estiverem instaladas: `ui-ux-pro-max` e `frontend-design` nas mudanças visuais, `design-motion-principles` nas animações; de `superpowers`, `brainstorming` e `writing-plans` antes de uma função nova, `systematic-debugging` nos erros e `verification-before-completion` antes de dar algo por feito. As regras deste ficheiro ganham às das skills.
 - Código ou letras de terceiros só depois de verificar a licença, e com ela incluída.
 
-## Estado atual (28 de dezembro de 2026)
+## Estado atual (29 de dezembro de 2026)
 - Publicado em https://mcss-dermascore.vercel.app/, com contas de médico e doente num projeto Supabase de testes.
 - Falta:
+  - Mensagens no servidor: só existem na demonstração. Precisam de migração, funções no Supabase e de se decidir quem responde e em que prazo. Sem isso, o separador não aparece na versão com contas.
+  - Lembretes com a app fechada: precisam de um serviço de envio (Web Push) e, no iPhone, da app no ecrã principal. Por agora só avisam com a app aberta.
+  - Câmara com contorno: experimentar em telemóveis reais.
   - Recuperação de palavra-passe por email: nunca testada, faltam os Redirect URLs e o serviço de email (SMTP).
   - Confirmação de email, desligada durante os testes.
   - Segundo fator para médicos, e decidir se a sessão deve fechar por inatividade antes de haver doentes reais.
