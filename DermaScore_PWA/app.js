@@ -942,7 +942,7 @@ function viewInicio(){
  <section class="isec" id="escalas"><div class="iescg"><div><h2 class="ap">Uma escala para cada doença</h2><p class="ilead ap">A app escolhe a escala a partir do diagnóstico e faz as contas.</p><ul class="iesc">${Object.values(SCALES).map(S=>`<li class="ap"><b>${S.nome}</b><span>${S.doenca}</span></li>`).join("")}</ul></div><div class="icorpo ap">${mapaVivo()}<p>O doente toca nas zonas do corpo. A app calcula a pontuação.</p></div></div></section>
  <section class="ipriv" id="partilha"><div class="isec"><div class="ap"><h2>O doente decide o que partilha</h2><p>Nas definições, escolhe se o médico vê as fotografias e o registo das tomas. Pode mudar de ideias quando quiser e ver quem consultou a ficha.</p></div>
   <div class="iex ap" aria-hidden="true">${inter(IC_FOTO,"Fotografias da pele","O médico não vê",false)}${inter(IC.comp,"Registo das tomas","O médico vê",true)}</div></div></section>
- <section class="isec ifim ap"><h2>Tem um código de acesso?</h2><p class="ilead">O médico recebe-o do administrador e o doente recebe-o do seu médico.</p><div class="row"><button class="btn pri" data-ini="criar">Criar conta</button><button class="btn" data-ini="entrar">Já tenho conta</button></div></section>`;
+ <section class="isec ifim ap"><h2>Tem um código de acesso?</h2><p class="ilead">O doente recebe-o do seu médico. O médico cria a conta sozinho e recebe o código por email.</p><div class="row"><button class="btn pri" data-ini="criar">Criar conta</button><button class="btn" data-ini="entrar">Já tenho conta</button></div></section>`;
 }
 /* Uma fotografia a ser tirada e guardada ao lado das anteriores. Desenho próprio, sem imagens de doentes */
 function lerPele(){
