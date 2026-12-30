@@ -36,7 +36,7 @@ Cada alteração à app atualiza o CLAUDE.md no mesmo pull request, se mudar a e
 - O aviso de uma toma não mostra o nome do medicamento, a não ser que o doente o escolha. Uma toma esquecida lembra sempre que não se tomam duas doses juntas.
 - As mensagens não servem para urgências: o ecrã diz o prazo de resposta, o SNS 24 e o 112. «A pele piorou» leva à avaliação.
 - O texto escrito por pessoas é sempre escapado antes de entrar no HTML.
-- O médico cria a conta sozinho, com um código enviado por email, sem administrador nem aprovação. O doente precisa sempre do código do seu médico. `criar_conta_medico` recusa contas sem email confirmado por código.
+- O médico cria a conta sozinho, com um código enviado por email, sem administrador nem aprovação. Só são aceites emails das instituições em `dermascore.instituicoes`, e é o servidor que decide. O doente precisa sempre do código do seu médico. `criar_conta_medico` recusa contas sem email confirmado por código.
 - O browser só fala com as funções do schema `public`, nunca com as tabelas. Cada função confirma quem pede.
 - As chaves `secret` e `service_role` e a palavra-passe da base de dados nunca entram no repositório.
 - A política de segurança bloqueia JavaScript dentro do HTML e letras ou scripts de outros sites. Se o endereço do Supabase mudar, trocar em `config.js` e em `connect-src` no `vercel.json`.
@@ -67,7 +67,7 @@ Cada alteração à app atualiza o CLAUDE.md no mesmo pull request, se mudar a e
   - Câmara com contorno: já experimentada com uma conta de teste; falta ver noutros modelos de telemóvel.
   - Recuperação de palavra-passe por email: nunca testada, faltam os Redirect URLs e o serviço de email (SMTP).
   - Registo de médicos por email: antes de publicar, ligar o SMTP, pôr `{{ .Token }}` no modelo *Confirm sign up*, ligar *Confirm email* e aplicar a migração 0004.
-  - Confirmar que quem se regista é médico, antes de haver doentes reais (por exemplo, só emails da instituição).
+  - Confirmar que quem se regista é médico, antes de haver doentes reais: o email da instituição também pode ser usado por outros funcionários.
   - Segundo fator para médicos, e decidir se a sessão deve fechar por inatividade antes de haver doentes reais.
   - Ecrã para partilhar um doente com um colega.
   - Análise de fotografias por IA na versão com contas.

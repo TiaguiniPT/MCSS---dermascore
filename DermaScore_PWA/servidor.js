@@ -4,7 +4,7 @@
 const C=window.DERMASCORE;if(!C||!C.url||!C.chave)return;
 const MIN_PASS=10,ATUALIZA_S=60;
 /* registo a decorrer: email à espera do código e, no doente, o código que o médico lhe deu */
-let reg={};
+let reg={},inst=null;
 let sb,eu=null,busy=false,aviso="",recuperar=/type=recovery/.test(location.hash);
 const $=id=>document.getElementById(id);
 
@@ -66,8 +66,12 @@ const campo=(id,l,tipo,auto,extra="")=>`<label class="fld"><span>${l}</span><inp
 const VOLTA=`<button type="button" class="btn sm" style="margin-top:22px" data-ini="inicio">Voltar ao início</button>`;
 const IC_MED=`<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v2a5 5 0 0 0 10 0v-3"/><circle cx="20" cy="10" r="2"/></svg>`,
  IC_PES=`<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>`;
+/* Instituições aceites, vindas do servidor, que volta a confirmar ao ativar a conta */
+const doDominio=m=>(inst||[]).some(i=>m.toLowerCase().endsWith("@"+i.dominio));
+const quais=()=>[...new Set((inst||[]).map(i=>i.nome))].map(n=>`<b>${esc(n)}</b>: ${inst.filter(i=>i.nome===n).map(i=>"@"+esc(i.dominio)).join(" ou ")}`).join("<br>");
+async function ecraMedico(){if(!inst){if(busy)return;ocupado(true);try{inst=await rpc("instituicoes");}catch(e){}finally{ocupado(false);}}ecra("criarMedico");}
 const formConta=papel=>{const med=papel==="medico";return `<h2>Conta de ${med?"médico":"doente"}</h2><form data-f="${med?"criarMedico":"criarDoente"}">${med?campo("l_nome","Nome, como os doentes o vão ver","text","name",`maxlength="120"`):`<label class="fld"><span>Código que o seu médico lhe deu</span><input id="l_cod" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" required></label>`}
-  ${campo("l_mail","Email","email","username")}${campo("l_pass",`Palavra-passe (pelo menos ${MIN_PASS} caracteres)`,"password","new-password",`minlength="${MIN_PASS}"`)}${campo("l_pass2","Repita a palavra-passe","password","new-password")}
+  ${campo("l_mail",med?"Email da instituição":"Email","email","username")}${med&&inst&&inst.length?`<p class="small muted emails">Emails aceites:<br>${quais()}</p>`:""}${campo("l_pass",`Palavra-passe (pelo menos ${MIN_PASS} caracteres)`,"password","new-password",`minlength="${MIN_PASS}"`)}${campo("l_pass2","Repita a palavra-passe","password","new-password")}
   <p class="small muted" style="margin:12px 0">Antes de criar a conta, leia a <a href="privacidade.html" target="_blank" rel="noopener">política de privacidade</a> e os <a href="termos.html" target="_blank" rel="noopener">termos de utilização</a>. Nesta fase são rascunhos.</p>
   ${med?`<label class="ck"><input type="checkbox" id="l_decl" required><span>Declaro que sou médico.</span></label>`:""}
   <div class="row" style="margin-top:14px"><button class="btn pri">Criar conta</button><button type="button" class="btn" data-ir="criar">Voltar</button></div></form>`;};
@@ -76,7 +80,7 @@ const ECRAS={
   <label class="ck"><input type="checkbox" id="l_manter" checked><span>Manter a sessão neste aparelho. Desmarque num computador partilhado.</span></label>
   <div class="row" style="margin-top:14px"><button class="btn pri">Entrar</button><button type="button" class="btn" data-ir="criar">Criar conta</button><button type="button" class="btn" data-ir="esqueci">Esqueci-me da palavra-passe</button></div></form>${VOLTA}`,
  criar:()=>`<h2>Criar conta</h2><p class="muted" style="margin:0">Como vai usar o DermaScore?</p>
-  <button type="button" class="papel" data-ir="criarMedico">${IC_MED}<span><b>Sou médico</b><small>Recebe um código no seu email</small></span></button>
+  <button type="button" class="papel" data-ir="criarMedico">${IC_MED}<span><b>Sou médico</b><small>Recebe um código no email da sua instituição</small></span></button>
   <button type="button" class="papel" data-ir="criarDoente">${IC_PES}<span><b>Sou doente</b><small>Precisa do código que o seu médico lhe deu</small></span></button>
   <button type="button" class="btn sm" style="margin-top:22px" data-ir="entrar">Já tenho conta</button>`+VOLTA.replace("margin-top:22px","margin:22px 0 0 8px"),
  criarMedico:()=>formConta("medico"),criarDoente:()=>formConta("doente"),
@@ -93,7 +97,7 @@ function ecra(k,info){
  $("nav").hidden=true;$("nav").style.display="none";
  $("app").innerHTML=`<div class="card gate" style="margin:0 auto;max-width:480px" id="conta">${info?`<div class="alert good" style="margin:0 0 14px"><span class="ai">i</span><div>${esc(info)}</div></div>`:""}${ECRAS[k]()}<div id="l_err" class="small" role="alert" style="color:var(--sev);margin-top:10px"></div></div>`;
  const c=$("conta");
- c.onclick=e=>{const b=e.target.closest("[data-ir]");if(!b)return;const v=b.dataset.ir;if(v==="sair")sair();else if(v==="reenviar")reenviar();else if(v==="recarregar")location.reload();else ecra(v);};
+ c.onclick=e=>{const b=e.target.closest("[data-ir]");if(!b)return;const v=b.dataset.ir;if(v==="sair")sair();else if(v==="reenviar")reenviar();else if(v==="criarMedico")ecraMedico();else if(v==="recarregar")location.reload();else ecra(v);};
  c.onsubmit=async e=>{e.preventDefault();if(busy)return;ocupado(true);$("l_err").textContent="";
   try{await FORMS[e.target.dataset.f]();}catch(x){const el=$("l_err"),t=x.aviso||msg(x);if(el)el.textContent=t;else toast(t);}finally{ocupado(false);}};
 }
@@ -104,6 +108,7 @@ const ok=r=>{if(r.error)throw r.error;return r.data;};
 async function criaConta(papel){
  const password=passNova(),email=v("l_mail").trim(),nome=papel==="medico"?v("l_nome").trim().replace(/\s+/g," "):"";
  if(papel==="medico"&&nome.replace(/^(Prof\.?ª?\s+)?Dr\.?ª?\s+/i,"").split(" ").length<2)erro("Indique o nome e o apelido.");
+ if(papel==="medico"&&inst&&!doDominio(email))erro("Para criar conta de médico, use o email da sua instituição.");
  reg={mail:email,cod:papel==="doente"?v("l_cod"):""};localStorage.setItem("ds-manter","1");
  const d=ok(await sb.auth.signUp({email,password,options:{emailRedirectTo:aqui(),data:papel==="medico"?{papel,nome}:{papel}}}));
  if(d.session)return entra();

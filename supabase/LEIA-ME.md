@@ -11,9 +11,9 @@
    - ligar *Confirm email*. Sem isto, nenhum médico consegue ativar a conta sozinho.
 4. Preencher `DermaScore_PWA/config.js` com o *Project URL* e a chave *publishable*. Estes dois valores são públicos. A chave *secret*/*service_role* e a palavra-passe da base de dados nunca entram no repositório.
 
-O médico cria a conta sozinho e ativa-a com o código que recebe por email (`criar_conta_medico`). Cria as fichas e, em cada uma, **Dar acesso ao doente** gera o código do doente. O doente confirma também o seu email.
+O médico cria a conta sozinho e ativa-a com o código que recebe por email (`criar_conta_medico`). Só são aceites emails das instituições em `dermascore.instituicoes`. Para juntar outra: `insert into dermascore.instituicoes(dominio, nome) values ('hospital.pt', 'Nome do hospital');` Cria as fichas e, em cada uma, **Dar acesso ao doente** gera o código do doente. O doente confirma também o seu email.
 
-Em alternativa, no SQL Editor: `select public.convidar_medico('Dr.ª Nome Apelido');` cria um código de médico, que se escreve no ecrã «Código de acesso».
+Em alternativa, no SQL Editor: `select public.convidar_medico('Dr.ª Nome Apelido');` cria um código de médico. Serve para quem não tem email da instituição, por exemplo nos testes: cria a conta em «Sou doente» e usa esse código.
 
 ## Regras de acesso
 - O browser não acede às tabelas, só às funções do schema `public`. Cada função confirma quem pede.
@@ -24,7 +24,7 @@ Em alternativa, no SQL Editor: `select public.convidar_medico('Dr.ª Nome Apelid
 - Consultas e alterações ficam no registo, que o doente vê e ninguém altera pela app. As consultas do mesmo médico contam uma vez por hora. As tomas não entram no registo, mas guardam a hora a que foram marcadas.
 
 ## Ainda não existe
-- Confirmar que quem se regista é mesmo médico: o código só prova que o email é da pessoa. Antes de haver doentes reais, limitar os emails de médico aceites, por exemplo aos da instituição.
+- Confirmar que quem se regista é mesmo médico: o código prova que a pessoa tem email da instituição, mas outros funcionários também o podem ter. A solução mais segura é o hospital dar a lista dos médicos.
 - Segundo fator de autenticação para médicos.
 - Ecrã para partilhar um doente com um colega. Por agora: `insert into dermascore.equipa(medico_id, doente_id) values (…)`.
 - Análise de fotografias por IA na versão com contas.

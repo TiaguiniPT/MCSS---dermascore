@@ -13,7 +13,7 @@ begin if ok is not true then raise exception 'FALHOU: %', o_que; end if; end $$;
 
 do $$
 declare m1 uuid := gen_random_uuid(); m2 uuid := gen_random_uuid(); m3 uuid := gen_random_uuid(); u1 uuid := gen_random_uuid(); u2 uuid := gen_random_uuid();
-  a2 uuid; a3 uuid;
+  a2 uuid; a3 uuid; mail text;
   c1 text; c2 text; cd1 text; cd2 text; d1 uuid; d2 uuid; f jsonb; a uuid; med uuid;
   det jsonb := '{"pct":{"topo":10,"dir":0,"esq":0,"post":0}}'; foto jsonb := '[{"dados":"data:image/jpeg;base64,AAAA"}]';
 begin
@@ -140,6 +140,13 @@ begin
   reset role; update auth.users set email_confirmed_at = now() where id = m3; set local role authenticated;
   perform pg_temp.recusa('select public.criar_conta_medico(''Médica Três'')', 'confirmado sem ter sido enviado nenhum código');
   reset role; update auth.users set confirmation_sent_at = now() where id = m3; set local role authenticated;
+  perform pg_temp.recusa('select public.criar_conta_medico(''Médica Três'')', 'email de fora da instituição');
+  foreach mail in array array['a@chsj.min-saude.pt.exemplo.com','a@xchsj.min-saude.pt','a@sub.chsj.min-saude.pt','a@min-saude.pt','chsj.min-saude.pt@exemplo.com','a@chsj-min-saude.pt'] loop
+    reset role; update auth.users set email = mail where id = m3; set local role authenticated;
+    perform pg_temp.recusa('select public.criar_conta_medico(''Médica Três'')', 'imitação do email da instituição: ' || mail);
+  end loop;
+  reset role; update auth.users set email = 'Medica.Tres@CHSJ.min-saude.pt' where id = m3; set local role authenticated;
+  perform pg_temp.recusa('select * from dermascore.instituicoes', 'ler a tabela das instituições');
   perform pg_temp.recusa('select public.criar_conta_medico(''Médica'')', 'nome sem apelido');
   perform pg_temp.certo(public.criar_conta_medico('  Médica   Três ')->>'nome' = 'Médica Três', 'médico ativa a conta sozinho');
   perform pg_temp.recusa('select public.criar_conta_medico(''Médica Três'')', 'conta ativada duas vezes');
